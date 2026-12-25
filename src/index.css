@@ -1,0 +1,41 @@
+@import "tailwindcss";
+@import "@fontsource-variable/manrope";
+
+/* Design tokens. docs/DESIGN_SYSTEM.md explains when to use which. */
+@theme {
+  --color-brand: #7524f5;
+  --color-brand-strong: #5f14d9;
+  --color-brand-soft: #b985f8;
+  --color-brand-tint: #e9d9ff;
+  --color-brand-wash: #f7f2ff;
+  --color-ink: #1c1530;
+  --color-muted: #6f6885;
+  --color-faint: #a9a2bd;
+  --color-line: #ece6f7;
+  --color-danger: #d92d4b;
+  --color-danger-wash: #fff1f3;
+  --color-success: #0e9f4f;
+  --color-success-wash: #e9f9ef;
+  --font-sans: "Manrope Variable", system-ui, -apple-system, "Segoe UI", Roboto, sans-serif;
+  --radius-card: 20px;
+  --radius-control: 12px;
+  --shadow-card: 0 1px 2px rgb(28 21 48 / 0.04), 0 8px 24px rgb(117 36 245 / 0.06);
+}
+
+body {
+  @apply bg-white font-sans text-ink antialiased;
+}
+
+:focus-visible {
+  outline: 2px solid var(--color-brand);
+  outline-offset: 2px;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  *,
+  *::before,
+  *::after {
+    animation: none !important;
+    transition: none !important;
+  }
+}
