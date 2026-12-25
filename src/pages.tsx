@@ -75,9 +75,10 @@ export function ProfilePage({ user }: { user: UserDto }) {
             </div>
           </div>
         </Card>
+        <Link className="block font-bold text-brand" to={'/author/'+user.username}>Открытые проекты и реакции →</Link>
         <Card
           title="Данные профиля"
-          description="Проекты, избранное и активность появятся в профиле на следующих этапах."
+          
         >
           <form
             className="max-w-md space-y-4"

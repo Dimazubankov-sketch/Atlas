@@ -1,3 +1,4 @@
+import {connect} from "./cloud";import {Access} from "./access";
 import {
   QueryClient,
   QueryClientProvider,
@@ -77,6 +78,7 @@ function Screens() {
       <Route element={<AppShell user={user} />}>
         <Route index element={<Feed user={user} />} /><Route path="saved" element={<Feed user={user} saved />} />
         <Route path="profile" element={<ProfilePage user={user} />} />
+        <Route path="access" element={<Access/>}/> <Route path="author/:handle" element={<Feed user={user} />}/>
         <Route path="settings" element={<SettingsPage user={user} />} />
         <Route path="projects" element={<ProjectsPage />} />
         <Route path="projects/new" element={<NewProjectPage />} />
@@ -121,7 +123,7 @@ function Screens() {
 installZoomGuard();
 
 const Router = import.meta.env.VITE_LOCAL ? HashRouter : BrowserRouter;
-createRoot(document.getElementById("root")!).render(
+connect().catch(()=>{}).finally(()=>createRoot(document.getElementById("root")!).render(
   <StrictMode>
     <QueryClientProvider client={queryClient}>
       <Router>
@@ -129,4 +131,4 @@ createRoot(document.getElementById("root")!).render(
       </Router>
     </QueryClientProvider>
   </StrictMode>,
-);
+));

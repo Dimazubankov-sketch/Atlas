@@ -1,3 +1,4 @@
+import {account,cloud} from "./cloud"
 import { ErrorCode, type ApiError, type UserDto } from "@atlas/shared";
 import { useQuery, type QueryClient } from "@tanstack/react-query";
 
@@ -20,6 +21,7 @@ export async function api<T>(
   body?: unknown,
   opts: { keepalive?: boolean } = {},
 ): Promise<T> {
+  if(account) return cloud(path,body??(method==="GET"?undefined:{}),method)
   if (import.meta.env.VITE_LOCAL)
     return (await import("./local")).local(method, path, body) as T;
   const res = await fetch(`/api${path}`, {

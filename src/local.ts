@@ -1,4 +1,4 @@
-const snapshot = __ATLAS_SNAPSHOT__;
+
 import {
   fileLanguage,
   projectInputSchema,
@@ -17,6 +17,15 @@ import {
 
 const uid = (n: number) =>
   "00000000-0000-4000-8000-" + String(n).padStart(12, "0");
+const key = "atlas.preview.v1";
+type State = {
+  user: UserDto;
+  projects: ProjectDto[];
+  tasks: TaskDto[];
+  events: Record<string, TaskEventDto[]>;
+  views: Record<string, MapViewDto>;
+};
+export function local(method: string, path: string, body: unknown, state?:State, snapshot=__ATLAS_SNAPSHOT__){
 const repo = {
   fullName: "Dimazubankov-sketch/Atlas",
   htmlUrl: "https://github.com/Dimazubankov-sketch/Atlas",
@@ -44,14 +53,6 @@ const docs = [
     headings: [],
   },
 ];
-const key = "atlas.preview.v1";
-type State = {
-  user: UserDto;
-  projects: ProjectDto[];
-  tasks: TaskDto[];
-  events: Record<string, TaskEventDto[]>;
-  views: Record<string, MapViewDto>;
-};
 function initial(now: string): State {
   const fileCount = Object.keys(texts).length;
   return {
@@ -163,16 +164,16 @@ function graph(p: ProjectDto, architecture: boolean) {
   };
 }
 
-export function local(method: string, path: string, body: unknown) {
+
   const now = new Date().toISOString(),
-    u = new URL(path, location.origin),
+    u = new URL(path, "https://atlas.local"),
     q = u.searchParams;
   const [, group, id, part, item, op] = u.pathname.split("/");
   const data: State =
-    JSON.parse(localStorage.getItem(key) || "null") ?? initial(now);
+    state ?? JSON.parse(localStorage.getItem(key) || "null") ?? initial(now);
   const b = (body ?? {}) as Record<string, any>;
   function save<T>(value: T) {
-    localStorage.setItem(key, JSON.stringify(data));
+    if(!state) localStorage.setItem(key, JSON.stringify(data));
     return value;
   }
   if (group === "me") {
@@ -317,6 +318,7 @@ export function local(method: string, path: string, body: unknown) {
             delete n.y;
           }
         for (const k in b.nodes) {
+          if(k in Object.prototype) continue;
           const patch = b.nodes[k];
           if (!patch) {
             delete view.nodes[k];
@@ -324,7 +326,7 @@ export function local(method: string, path: string, body: unknown) {
           }
           const node = (view.nodes[k] ??= {}) as Record<string, unknown>;
           for (const field in patch)
-            if (patch[field] == null) delete node[field];
+            if(field in Object.prototype) continue; else             if (patch[field] == null) delete node[field];
             else node[field] = patch[field];
         }
         return save({ view });

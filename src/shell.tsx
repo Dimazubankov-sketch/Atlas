@@ -1,3 +1,4 @@
+import {account} from "./cloud"
 import type {UserDto} from '@atlas/shared'
 import {RiFolder3Line,RiHome5Line,RiMenu2Line,RiSettings3Line,RiUser3Line,RiBookmarkLine,RiRobot2Line,RiTaskLine,RiPlugLine} from '@remixicon/react'
 import {useEffect,useState,useRef} from 'react'
@@ -22,7 +23,7 @@ export function AppShell({user}:{user:UserDto}){
  <Link to="/" className="mb-4 px-3" onClick={()=>setOpen(false)}><Logo size={32} wordmark/></Link>
  {links.map(([to,title,Icon])=><NavLink key={to} end={to==='/settings'} to={to} onClick={()=>setOpen(false)}
  className={({isActive})=>'flex gap-3 items-center shrink-0 h-12 px-3 rounded-2xl text-[15px] font-semibold '+(isActive?'bg-brand-wash text-brand':'hover:bg-brand-wash ')+(to==='/settings'?' mt-auto':'')}><Icon size={21}/>{title}</NavLink>)}
- </nav>
+ {import.meta.env.VITE_LOCAL&&<Link className="px-3 py-2 text-sm font-semibold text-brand" to="/access">{account?"Выйти · @"+user.username:"Войти или создать аккаунт"}</Link>}</nav>
  const screen=<div inert={open} className="flex flex-col min-h-0 flex-1 min-w-0">
  {mobile&&<header className="flex items-center justify-between px-4 shrink-0 h-14">
  <button className="grid size-11 place-items-center" onClick={()=>setOpen(true)} aria-label="Открыть меню"><RiMenu2Line/></button>

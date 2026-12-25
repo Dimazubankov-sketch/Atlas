@@ -1,0 +1,68 @@
+import {local} from '../src/local.ts'
+const uuid=()=>crypto.randomUUID(), encode=s=>new TextEncoder().encode(s)
+const deny=(m='Нет доступа',status=403)=>{throw Response.json({message:m},{status})}
+const empty={texts:{},tree:[],model:{nodes:[],edges:[]}}
+async function password(value,salt){
+ const key=await crypto.subtle.importKey('raw',encode(value),'PBKDF2',false,['deriveBits'])
+ return btoa(String.fromCharCode(...new Uint8Array(await crypto.subtle.deriveBits({name:'PBKDF2',hash:'SHA-256',salt:encode(salt),iterations:100000},key,256))))
+}
+export default {async fetch(req,env){
+ try{
+ const url=new URL(req.url),path=url.pathname,m=req.method
+ if(!path.startsWith('/workspace-api/')){
+ const p=path==='/'?'/index.html':path
+ if(!Object.hasOwn(assets,p))return new Response('404',{status:404})
+ const type={html:'text/html; charset=utf-8',css:'text/css',js:'text/javascript',png:'image/png',woff2:'font/woff2'}[p.split('.').pop()]
+ return new Response(Uint8Array.from(atob(assets[p]),c=>c.charCodeAt(0)),{headers:{'Content-Type':type||'application/octet-stream','Cache-Control':p.startsWith('/assets/')?'private,max-age=86400':'no-cache','X-Content-Type-Options':'nosniff'}})
+ }
+ const store=env.BUCKET,route=path.slice('/workspace-api'.length)
+ if(!store)deny('Хранилище недоступно',503)
+ if(m!=='GET'&&(req.headers.get('Origin')!==url.origin||!req.headers.get('Content-Type')?.includes('application/json')))deny()
+ const body=m==='GET'?{}:await req.json()
+ const session=req.headers.get('cookie')?.match(/(?:^|; *)atlas_session=([a-f0-9-]{36})/)?.[1]
+ for(let i=0;i<5;i++){
+ const obj=await store.get('workspace-v1.json')
+ const s=obj?await obj.json():{members:[],sessions:[],likes:[],attempts:[]}
+ s.sessions=s.sessions.filter(t=>t.exp>Date.now())
+ const uid=s.sessions.find(t=>t.key===session)?.uid
+ let u=s.members.find(t=>t.user.id===uid),result,cookie,code=200
+ if(route==='/session'&&m==='GET')result={user:u?.user||null}
+ else if(route==='/logout'&&m==='POST'){s.sessions=s.sessions.filter(t=>t.key!==session);cookie='';result={ok:true}}
+ else if(['/register','/login'].includes(route)&&m==='POST'){
+ const username=String(body.username||'').trim().replace(/^@/,'').toLowerCase()
+ if(!/^[a-z0-9_]{3,32}$/.test(username)||typeof body.password!=='string'||body.password.length<8||body.password.length>128)deny('Нужен логин из 3–32 латинских букв, цифр или _ и пароль от 8 до 128 символов',400)
+ const client=req.headers.get('CF-Connecting-IP')||'test'
+ s.attempts=s.attempts.filter(a=>a.time>Date.now()-60000)
+ if(s.attempts.filter(a=>a.client===client).length>=12)deny('Попробуй через минуту',429)
+ s.attempts.push({client,time:Date.now()})
+ u=s.members.find(t=>t.user.username===username)
+ if(route==='/register'){
+ if(u)deny('Логин занят',409)
+ if(body.code!=='000000'||!/^\+?\d{7,15}$/.test(body.phone))deny('Проверь тестовый номер и код',400)
+ const salt=uuid()
+ u={salt,hash:await password(body.password,salt),user:{id:uuid(),username,displayName:String(body.displayName||username).slice(0,60),bio:'',createdAt:new Date().toISOString()},projects:[],tasks:[],events:{},views:{}}
+ s.members.push(u)
+ }else if(await password(body.password,u?.salt||uuid())!==u?.hash){result={message:'Проверь логин и пароль'};code=401}
+ if(code===200){cookie=uuid();s.sessions=s.sessions.filter(t=>t.key!==session);s.sessions.push({uid:u.user.id,key:cookie,exp:Date.now()+2592000000});result={user:u.user}}
+ }else if(route==='/feed'||route==='/like'){
+ const rows=s.members.flatMap(t=>t.projects.filter(p=>p.visibility==='public').map(p=>({id:p.id,title:p.name,about:p.description,author:t.user.username,name:t.user.displayName,bio:t.user.bio,updated:p.updatedAt})))
+ if(route==='/like'){
+ if(!u||m!=='POST'||!rows.some(r=>r.id===body.id))deny()
+ s.likes=s.likes.filter(l=>l.uid!==uid||l.id!==body.id)
+ if(body.active)s.likes.push({uid,id:body.id})
+ }
+ result=rows.sort((a,b)=>b.updated.localeCompare(a.updated)).map(p=>({...p,count:s.likes.filter(l=>l.id===p.id).length,active:s.likes.some(l=>l.id===p.id&&l.uid===uid)}))
+ }else{
+ if(!u||req.headers.get('X-Atlas-User')!==uid)deny('Войди снова',401)
+ const id=route.split('/')[2]
+ if(id&&id in Object.prototype)deny()
+ result=local(m,route+url.search,body,u,empty)
+ }
+ if(m!=='GET'&&!await store.put('workspace-v1.json',JSON.stringify(s),{onlyIf:obj?{etagMatches:obj.etag}:{etagDoesNotMatch:'*'}}))continue
+ const headers={'cache-control':'no-store'}
+ if(cookie!==undefined)headers['Set-Cookie']='atlas_session='+cookie+'; Path=/; Secure; HttpOnly; SameSite=Lax; Max-Age='+(cookie?2592000:0)
+ return Response.json(result,{headers,status:code})
+ }
+ deny('Повтори сохранение',409)
+ }catch(e){return e instanceof Response?e:Response.json({message:'Не удалось выполнить действие'},{status:400})}
+}}

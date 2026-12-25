@@ -8,12 +8,14 @@
     "build": "tsc --noEmit && vite build",
     "typecheck": "tsc --noEmit",
     "test": "vitest run",
-    "build:server": "tsc --noEmit && vite build --mode server"
+    "build:server": "tsc --noEmit && vite build --mode server",
+    "host": "npm run build && node build-host.mjs"
   },
   "dependencies": {
     "@fontsource-variable/manrope": "^5.2.5",
     "@remixicon/react": "^4.9.0",
     "@tanstack/react-query": "^5.104.0",
+    "fflate": "^0.8.4",
     "motion": "^15.0.3",
     "react": "^19.3.0",
     "react-dom": "^19.3.0",
@@ -21,11 +23,13 @@
     "zod": "^4.6.5"
   },
   "devDependencies": {
+    "@noble/hashes": "^2.5.1",
     "@tailwindcss/vite": "^4.3.3",
     "@types/node": "^22",
     "@types/react": "^19",
     "@types/react-dom": "^19",
     "@vitejs/plugin-react": "^6.1.1",
+    "esbuild": "^0.28.2",
     "tailwindcss": "^4.3.3",
     "typescript": "5.9.3",
     "vite": "^8.3.1",

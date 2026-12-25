@@ -1,3 +1,4 @@
+import {account} from "./cloud"
 import type { FileEntryDto, GithubRepoDto, ProjectDto, SourceDto } from "@atlas/shared";
 import {
   RiAddLine,
@@ -202,7 +203,7 @@ export function NewProjectPage() {
   });
   return (
     <>
-      <PageTitle title="Создать проект" subtitle={import.meta.env.VITE_LOCAL ? "В предпросмотре проект сохранится в этом браузере." : "Следующим шагом подключите к нему репозиторий GitHub."} />
+      <PageTitle title="Создать проект" subtitle={account?"Проект сохранится в аккаунте Atlas.":import.meta.env.VITE_LOCAL ? "Гостевой проект сохранится в этом браузере. Для синхронизации войди через меню." : "Следующим шагом подключите к нему репозиторий GitHub."} />
       <Card>
         <ProjectForm submit={create.mutate} pending={create.isPending} error={create.error} label="Создать проект" />
       </Card>

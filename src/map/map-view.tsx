@@ -578,12 +578,13 @@ export function MapView({ dto, view, save, projectId, header, focusId, detail }:
         role="group"
         aria-label="Масштаб карты"
       >
-        <button type="button" onClick={() => zoomBy(1.5)} aria-label="Приблизить" title="Приблизить" className={round} data-testid="map-zoom-in">
+        <button type="button" onClick={() => zoomBy(1.25)} aria-label="Приблизить" title="Приблизить" className={round} data-testid="map-zoom-in">
           <RiAddLine size={20} />
         </button>
-        <button type="button" onClick={() => zoomBy(1 / 1.5)} aria-label="Отдалить" title="Отдалить" className={cx(round, "border-t border-line")} data-testid="map-zoom-out">
+        <button type="button" onClick={() => zoomBy(1 / 1.25)} aria-label="Отдалить" title="Отдалить" className={cx(round, "border-t border-line")} data-testid="map-zoom-out">
           <RiSubtractLine size={20} />
         </button>
+        {sel>=0&&<button type="button" className={cx(round,"border-t border-line text-brand")} aria-label="Приблизить выбранный узел" title="Приблизить выбранный узел" onClick={()=>{engine.focus(sel);cameraSoon();kick()}}><RiFocus3Line size={18}/></button>}
         <button type="button" onClick={fit} aria-label="Показать всю карту" title="Показать всю карту" className={cx(round, "border-t border-line")} data-testid="map-fit">
           <RiFullscreenLine size={19} />
         </button>

@@ -44,32 +44,17 @@ export class MapRenderer {
     const g = s.getContext("2d")!;
     const [light, base, deep] = PALETTE[c];
     const cx = SPRITE / 2;
-    // A soft, short shadow under the ball: depth without weight.
-    g.save();
-    g.shadowColor = `${deep}55`;
-    g.shadowBlur = 14;
-    g.shadowOffsetY = 7;
-    g.fillStyle = base;
+    // Quiet disks with a fine edge. Keep the original hit radius and sprite cache.
     g.beginPath();
-    g.arc(cx, SPRITE_CY, SPRITE_R - 3, 0, Math.PI * 2);
+    g.arc(cx, SPRITE_CY, SPRITE_R - 2, 0, Math.PI * 2);
+    const tint = g.createLinearGradient(cx, 12, cx, 166);
+    tint.addColorStop(0,base);
+    tint.addColorStop(1,deep);
+    g.fillStyle=tint;
     g.fill();
-    g.restore();
-    const body = g.createRadialGradient(cx - SPRITE_R * 0.38, SPRITE_CY - SPRITE_R * 0.42, SPRITE_R * 0.08, cx, SPRITE_CY, SPRITE_R);
-    body.addColorStop(0, light);
-    body.addColorStop(0.62, base);
-    body.addColorStop(1, deep);
-    g.fillStyle = body;
-    g.beginPath();
-    g.arc(cx, SPRITE_CY, SPRITE_R, 0, Math.PI * 2);
-    g.fill();
-    // The highlight.
-    const shine = g.createRadialGradient(cx - SPRITE_R * 0.34, SPRITE_CY - SPRITE_R * 0.46, 0, cx - SPRITE_R * 0.34, SPRITE_CY - SPRITE_R * 0.46, SPRITE_R * 0.62);
-    shine.addColorStop(0, "rgba(255,255,255,0.42)");
-    shine.addColorStop(1, "rgba(255,255,255,0)");
-    g.fillStyle = shine;
-    g.beginPath();
-    g.arc(cx, SPRITE_CY, SPRITE_R, 0, Math.PI * 2);
-    g.fill();
+    g.strokeStyle=light;
+    g.lineWidth=3;
+    g.stroke();
     this.sprites.set(c, s);
     return s;
   }
