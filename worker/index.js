@@ -1,3 +1,4 @@
+import {release,serve} from './release.js'
 import {rpc} from './mcp.js'
 const digest=async s=>Array.from(new Uint8Array(await crypto.subtle.digest('SHA-256',new TextEncoder().encode(s))),n=>n.toString(16).padStart(2,'0')).join('')
 import {repoAction,search,exportGit} from './git.js'
@@ -12,6 +13,7 @@ async function password(value,salt){
 export default {async fetch(req,env){
  try{
  const url=new URL(req.url),path=url.pathname,m=req.method
+ if(path.startsWith('/published/'))return await serve(req,env.BUCKET)
  if(!path.startsWith('/workspace-api/')){
  const p=path==='/'?'/index.html':path
  if(!Object.hasOwn(assets,p))return new Response('404',{status:404})
@@ -63,7 +65,7 @@ export default {async fetch(req,env){
  if(code===200){cookie=uuid();s.sessions=s.sessions.filter(t=>t.key!==session);s.sessions.push({uid:u.user.id,key:cookie,exp:Date.now()+2592000000});result={user:u.user}}
  }else if(route==='/public-zip'&&m==='GET'){const id=url.searchParams.get('id'),owner=s.members.find(t=>t.projects.some(p=>p.id===id&&p.visibility==='public')),sha=owner?.repos?.[id]?.refs.main;if(!sha)deny();result=(await (await store.get('repos/'+id+'/'+sha)).json()).files
  }else if(route==='/feed'||route==='/like'){
- const rows=s.members.flatMap(t=>t.projects.filter(p=>p.visibility==='public').map(p=>({ready:!!p.source,id:p.id,title:p.name,about:p.description,author:t.user.username,name:t.user.displayName,bio:t.user.bio,updated:p.updatedAt})))
+ const rows=s.members.flatMap(t=>t.projects.filter(p=>p.visibility==='public').map(p=>({ready:!!p.source,live:!!t.repos?.[p.id]?.live,id:p.id,title:p.name,about:p.description,author:t.user.username,name:t.user.displayName,bio:t.user.bio,updated:p.updatedAt})))
  if(route==='/like'){
  if(!u||m!=='POST'||!rows.some(r=>r.id===body.id))deny()
  s.likes=s.likes.filter(l=>l.uid!==uid||l.id!==body.id)
@@ -77,7 +79,8 @@ export default {async fetch(req,env){
  const p=u.projects.find(x=>x.id===id),part=route.split('/')[3]
  const h=p?((u.repos??={})[id]??={refs:{},log:[],prs:[],releases:[]}):null
  const read=async sha=>{if(!h?.log.some(x=>x.sha===sha))deny();return (await store.get('repos/'+id+'/'+sha)).json()}
- if(route==='/keys'){
+ if(p&&part==='release'&&['GET','POST'].includes(m))result=await release(store,h,p,m==='POST'?body:null)
+ else if(route==='/keys'){
  u.keys??=[]
  if(m==='GET')result=u.keys.map(({hash,...k})=>k)
  else if(m==='DELETE'){u.keys=u.keys.filter(k=>k.id!==body.id);result={ok:true}}

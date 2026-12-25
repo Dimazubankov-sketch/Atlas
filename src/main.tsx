@@ -1,5 +1,6 @@
+import {ReleasePage} from "./release"
 import {Connect} from "./connect";
-import {connect} from "./cloud";import {Access} from "./access";
+import {account,connect} from "./cloud";import {Access} from "./access";
 import {
   QueryClient,
   QueryClientProvider,
@@ -87,6 +88,7 @@ function Screens() {
         <Route path="projects/:id/files" element={<ProjectFilesPage />} />
         <Route path="projects/:id/import" element={<ProjectImportPage />} />
         <Route path="projects/:id/settings" element={<ProjectSettingsPage />} />
+        {account&&<Route path="projects/:id/release" element={<ReleasePage/>}/>}
         <Route path="projects/:id/map" element={<ProjectMapPage />} />
         <Route path="projects/:id/code/:file" element={<CodePage />} />
         <Route path="projects/:id/docs" element={<DocsPage />} />

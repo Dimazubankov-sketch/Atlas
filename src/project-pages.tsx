@@ -242,6 +242,7 @@ export function ProjectFrame({ id, children }: { id: string; children: (p: Proje
       </div>
       <nav aria-label="Разделы проекта" className="mb-6 flex gap-6 overflow-x-auto border-b border-line">
         {tab(`/projects/${id}`, account?"Изменения":"Обзор")}
+        {account&&tab(`/projects/${id}/release`, "Публикация")}
         {!account&&tab(`/projects/${id}/files`, "Структура файлов")}
         {tab(`/projects/${id}/docs`, "Документы")}
         {tab(`/projects/${id}/map`, "Карта")}
