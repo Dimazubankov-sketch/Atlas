@@ -16,7 +16,8 @@ import { SIGNED_OUT_EVENT, signedOut, useMe, useServerInfo } from "./api";
 import "./index.css";
 import { IntegrationsPage } from "./github-page";
 import { HubPage } from "./hub-page";
-import { HomePage, ProfilePage, SettingsPage } from "./pages";
+import {Feed} from "./feed";
+import { ProfilePage, SettingsPage } from "./pages";
 import {
   NewProjectPage,
   ProjectFilesPage,
@@ -74,7 +75,7 @@ function Screens() {
   return (
     <Routes>
       <Route element={<AppShell user={user} />}>
-        <Route index element={<HomePage user={user} />} />
+        <Route index element={<Feed user={user} />} /><Route path="saved" element={<Feed user={user} saved />} />
         <Route path="profile" element={<ProfilePage user={user} />} />
         <Route path="settings" element={<SettingsPage user={user} />} />
         <Route path="projects" element={<ProjectsPage />} />
