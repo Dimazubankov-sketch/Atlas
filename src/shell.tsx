@@ -1,6 +1,6 @@
 import {account} from "./cloud"
 import type {UserDto} from '@atlas/shared'
-import {RiFolder3Line,RiHome5Line,RiMenu2Line,RiSettings3Line,RiUser3Line,RiBookmarkLine,RiRobot2Line,RiTaskLine,RiPlugLine} from '@remixicon/react'
+import {RiFolder3Line,RiHome5Line,RiMenu2Line,RiSettings3Line,RiUser3Line,RiBookmarkLine,RiRobot2Line,RiTaskLine,RiPaletteLine} from '@remixicon/react'
 import {useEffect,useState,useRef} from 'react'
 import {NavLink,Outlet,useLocation,useMatch,Link} from 'react-router-dom'
 import {useMotionValue} from 'motion/react'
@@ -9,7 +9,7 @@ import {useEdgeSwipe} from './edge-swipe'
 import {Logo,Avatar} from './ui'
 const links=[
  ['/profile','Моя страница',RiUser3Line],['/','Главная',RiHome5Line],['/projects','Мои проекты',RiFolder3Line],['/saved','Избранное',RiBookmarkLine],
- ['/tasks','Задачи',RiTaskLine],['/agents','ИИ-агенты',RiRobot2Line],['/settings/integrations','Подключения',RiPlugLine],['/settings','Настройки',RiSettings3Line]
+ ['/tasks','Задачи',RiTaskLine],['/agents','ИИ-агенты',RiRobot2Line],['/mods','Моды и оформление',RiPaletteLine],['/settings','Настройки',RiSettings3Line]
 ] as const
 export function AppShell({user}:{user:UserDto}){
  const root=useRef<HTMLDivElement>(null),progress=useMotionValue(0)

@@ -1,3 +1,4 @@
+import {Mods} from "./mods"
 import {ReleasePage} from "./release"
 import {Connect} from "./connect";
 import {account,connect} from "./cloud";import {Access} from "./access";
@@ -81,6 +82,7 @@ function Screens() {
         <Route index element={<Feed user={user} />} /><Route path="saved" element={<Feed user={user} saved />} />
         <Route path="profile" element={<ProfilePage user={user} />} />
         <Route path="access" element={<Access/>}/> <Route path="author/:handle" element={<Feed user={user} />}/>
+        <Route path="mods" element={<Mods/>}/>
         <Route path="settings" element={<SettingsPage user={user} />} />
         <Route path="projects" element={<ProjectsPage />} />
         <Route path="projects/new" element={<NewProjectPage />} />

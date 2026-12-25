@@ -39,7 +39,7 @@ export function PushDrawer({
 }) {
   const own = useMotionValue(0);
   const progress = external ?? own;
-  const reduced = useReducedMotion();
+  const reduced = useReducedMotion() || document.documentElement.dataset.lowMotion==="true";
   const root = useRef<HTMLDivElement>(null);
   const w = useMotionValue(width);
   // The menu never covers more than 84% of a narrow window.
@@ -94,7 +94,7 @@ export function PushDrawer({
       </motion.aside>
       <motion.div
         className="vx-app-bg relative isolate z-10 flex min-h-0 min-w-0 flex-1 flex-col overflow-hidden"
-        style={{ x: fgX, backgroundColor:"var(--color-surface,white)", borderTopLeftRadius: radius, borderBottomLeftRadius: radius, boxShadow: shadow }}
+        style={{ x: fgX, backgroundColor:"var(--color-white,white)", borderTopLeftRadius: radius, borderBottomLeftRadius: radius, boxShadow: shadow }}
         data-testid={`${testId}-screen`}
       >
         <motion.div className="relative flex min-h-0 min-w-0 flex-1 flex-col" data-testid={`${testId}-content`}>

@@ -39,3 +39,19 @@ body {
     transition: none !important;
   }
 }
+html[data-compact=true] article {padding:12px;box-shadow:none}
+html[data-compact=true] article :is(footer,p){margin-top:4px}
+html[data-low-motion=true] * {transition:none!important;animation:none!important}
+html[data-theme=dark]{
+ color-scheme:dark;
+ --color-white:#1b1923;--color-ink:#f5f3fa;--color-line:#373343;
+ --color-muted:#b3aec3;--color-faint:#a29ab8;--color-brand-wash:#302343;
+ --color-brand:#bf95ff;--color-brand-strong:#9965f3;--color-brand-tint:#614283;
+ --shadow-card:none;
+}
+[data-theme=dark] .text-white{color:white}
+[data-theme=dark] .bg-brand{background-color:#7524f5}
+[data-theme=dark] img[src="/atlas.png"]{mix-blend-mode:normal;border-radius:50%}
+[data-theme=dark] [data-testid=map-main] canvas{background:white}
+[data-theme=dark] [type=search]{background:transparent}
+[data-theme=dark] label:has(>[type=search]){background:#2a2634}

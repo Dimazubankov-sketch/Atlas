@@ -105,7 +105,7 @@ export function CodePage() {
             title={f.path.slice(f.path.lastIndexOf("/") + 1)}
             description={`${f.path} · ${f.repo.fullName}${f.repo.commit ? ` · ${f.repo.commit.slice(0, 7)}` : ""}${f.language ? ` · ${f.language}` : ""}${f.size !== null ? ` · ${bytes(f.size)}` : ""}`}
             action={
-              <a href={github} target="_blank" rel="noreferrer" className="inline-flex h-9 items-center gap-1.5 rounded-control border border-line px-3 text-sm font-semibold hover:border-brand-soft hover:bg-brand-wash" data-testid="code-github">
+              f.repo.htmlUrl&&<a href={github} target="_blank" rel="noreferrer" className="inline-flex h-9 items-center gap-1.5 rounded-control border border-line px-3 text-sm font-semibold hover:border-brand-soft hover:bg-brand-wash" data-testid="code-github">
                 <RiExternalLinkLine size={16} aria-hidden />
                 GitHub
               </a>

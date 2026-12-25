@@ -64,10 +64,15 @@ export default {async fetch(req,env){
  }else if(await password(body.password,u?.salt||uuid())!==u?.hash){result={message:'Проверь логин и пароль'};code=401}
  if(code===200){cookie=uuid();s.sessions=s.sessions.filter(t=>t.key!==session);s.sessions.push({uid:u.user.id,key:cookie,exp:Date.now()+2592000000});result={user:u.user}}
  }else if(route==='/public-zip'&&m==='GET'){const id=url.searchParams.get('id'),owner=s.members.find(t=>t.projects.some(p=>p.id===id&&p.visibility==='public')),sha=owner?.repos?.[id]?.refs.main;if(!sha)deny();result=(await (await store.get('repos/'+id+'/'+sha)).json()).files
- }else if(route==='/feed'||route==='/like'){
- const rows=s.members.flatMap(t=>t.projects.filter(p=>p.visibility==='public').map(p=>({ready:!!p.source,live:!!t.repos?.[p.id]?.live,id:p.id,title:p.name,about:p.description,author:t.user.username,name:t.user.displayName,bio:t.user.bio,updated:p.updatedAt})))
+ }else if(route==='/feed'||route==='/like'||route==='/follow'){
+ if(route==='/follow'){
+ if(!u||m!=='POST'||body.handle===u.user.username||!s.members.some(t=>t.user.username===body.handle))deny()
+ u.following=(u.following||[]).filter(h=>h!==body.handle)
+ if(body.active)u.following.push(body.handle)
+ }
+ const rows=s.members.flatMap(t=>t.projects.filter(p=>p.visibility==='public').map(p=>({following:!!u?.following?.includes(t.user.username),ready:!!p.source,live:!!t.repos?.[p.id]?.live,id:p.id,title:p.name,about:p.description,author:t.user.username,name:t.user.displayName,bio:t.user.bio,updated:p.updatedAt})))
  if(route==='/like'){
- if(!u||m!=='POST'||!rows.some(r=>r.id===body.id))deny()
+ if(!u||req.headers.get('X-Atlas-User')!==uid||m!=='POST'||!rows.some(r=>r.id===body.id))deny()
  s.likes=s.likes.filter(l=>l.uid!==uid||l.id!==body.id)
  if(body.active)s.likes.push({uid,id:body.id})
  }
@@ -102,7 +107,11 @@ export default {async fetch(req,env){
  else {
  const snap=h?.refs.main&&['map','docs','architecture','files'].includes(part)?(await read(h.refs.main)).snapshot:empty
  result=local(m,route+url.search,body,u,snap)
- if(p&&m==='DELETE'&&!part)delete u.repos[id]
+ if(p&&m==='DELETE'&&!part){
+ delete u.repos[id]
+ u.keys=u.keys?.filter(k=>k.project!==id)
+ s.likes=s.likes.filter(l=>l.id!==id)
+ }
  }
  }
  if(m!=='GET'&&!await store.put('workspace-v1.json',JSON.stringify(s),{onlyIf:obj?{etagMatches:obj.etag}:{etagDoesNotMatch:'*'}}))continue

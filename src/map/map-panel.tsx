@@ -79,6 +79,7 @@ export function NodePanel({ engine, dto, node: i, projectId, detail, onClose, on
   const enc = (p: string) => p.split("/").map(encodeURIComponent).join("/");
   let open: { href: string; label: string; external: boolean } | null = null;
   if (kind === "project" && projectId) open = { href: `/projects/${projectId}`, label: "Открыть проект", external: false };
+  else if(src&&!src.htmlUrl&&projectId)open={href:`/projects/${projectId}`,label:"Открыть проект",external:false};
   else if (src && kind === "source") open = { href: src.htmlUrl, label: "Открыть на GitHub", external: true };
   else if (src && place) open = { href: `${src.htmlUrl}/${placeIsFile ? "blob" : "tree"}/${encodeURIComponent(src.branch)}/${enc(place)}`, label: "Открыть на GitHub", external: true };
   else if (src && path) open = { href: `${src.htmlUrl}/${kind === "dir" ? "tree" : "blob"}/${encodeURIComponent(src.branch)}/${enc(path)}`, label: "Открыть на GitHub", external: true };
@@ -89,7 +90,7 @@ export function NodePanel({ engine, dto, node: i, projectId, detail, onClose, on
       : arch && src
         ? `Анализ кода Atlas · ${src.fullName}${src.commit ? ` · ${src.commit.slice(0, 7)}` : ""}`
         : src
-        ? `GitHub · ${src.fullName} · ветка ${src.branch}${src.commit ? ` · ${src.commit.slice(0, 7)}` : ""}`
+        ? `${src.htmlUrl?"GitHub":"Atlas"} · ${src.fullName} · ветка ${src.branch}${src.commit ? ` · ${src.commit.slice(0, 7)}` : ""}`
         : kind === "project"
           ? "Проект Atlas"
           : "Тестовые данные";

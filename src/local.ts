@@ -1,5 +1,6 @@
 
 import {
+  mapViewPatchSchema,
   fileLanguage,
   projectInputSchema,
   taskInputSchema,
@@ -164,7 +165,7 @@ function graph(p: ProjectDto, architecture: boolean) {
   const [, group, id, part, item, op] = u.pathname.split("/");
   const data: State =
     state ?? JSON.parse(localStorage.getItem(key) || "null") ?? initial(now);
-  const b = (body ?? {}) as Record<string, any>;
+  const b = (part==="map"&&item==="view"?mapViewPatchSchema.parse(body):(body ?? {})) as Record<string, any>;
   function save<T>(value: T) {
     if(!state) localStorage.setItem(key, JSON.stringify(data));
     return value;

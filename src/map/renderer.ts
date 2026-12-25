@@ -88,7 +88,7 @@ export class MapRenderer {
 
   draw(ctx: CanvasRenderingContext2D, dpr: number): FrameStats {
     const e = this.e, m = e.model;
-    const flat = e.settings.simplified;
+    const flat = e.settings.simplified || document.documentElement.dataset.flat==="true";
     const phone = e.budget < 1000;
     ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
     ctx.clearRect(0, 0, e.w, e.h);

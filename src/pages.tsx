@@ -137,7 +137,7 @@ export function SettingsPage({ user }: { user: UserDto }) {
       <Card title="Рабочее пространство">
         <div className="grid gap-4 text-brand font-semibold">
           <Link to="/profile">Профиль · {user.displayName}</Link>
-          <Link to="/settings/integrations">Интеграции · GitHub</Link>
+          <Link to="/mods">Моды и оформление</Link><Link to="/settings/integrations">Интеграции · GitHub</Link>
         </div>
       </Card>
     </>
