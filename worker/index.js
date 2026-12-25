@@ -1,3 +1,4 @@
+import {repoAction,search,exportGit} from './git.js'
 import {local} from '../src/local.ts'
 const uuid=()=>crypto.randomUUID(), encode=s=>new TextEncoder().encode(s)
 const deny=(m='Нет доступа',status=403)=>{throw Response.json({message:m},{status})}
@@ -44,8 +45,9 @@ export default {async fetch(req,env){
  s.members.push(u)
  }else if(await password(body.password,u?.salt||uuid())!==u?.hash){result={message:'Проверь логин и пароль'};code=401}
  if(code===200){cookie=uuid();s.sessions=s.sessions.filter(t=>t.key!==session);s.sessions.push({uid:u.user.id,key:cookie,exp:Date.now()+2592000000});result={user:u.user}}
+ }else if(route==='/public-zip'&&m==='GET'){const id=url.searchParams.get('id'),owner=s.members.find(t=>t.projects.some(p=>p.id===id&&p.visibility==='public')),sha=owner?.repos?.[id]?.refs.main;if(!sha)deny();result=(await (await store.get('repos/'+id+'/'+sha)).json()).files
  }else if(route==='/feed'||route==='/like'){
- const rows=s.members.flatMap(t=>t.projects.filter(p=>p.visibility==='public').map(p=>({id:p.id,title:p.name,about:p.description,author:t.user.username,name:t.user.displayName,bio:t.user.bio,updated:p.updatedAt})))
+ const rows=s.members.flatMap(t=>t.projects.filter(p=>p.visibility==='public').map(p=>({ready:!!p.source,id:p.id,title:p.name,about:p.description,author:t.user.username,name:t.user.displayName,bio:t.user.bio,updated:p.updatedAt})))
  if(route==='/like'){
  if(!u||m!=='POST'||!rows.some(r=>r.id===body.id))deny()
  s.likes=s.likes.filter(l=>l.uid!==uid||l.id!==body.id)
@@ -56,7 +58,21 @@ export default {async fetch(req,env){
  if(!u||req.headers.get('X-Atlas-User')!==uid)deny('Войди снова',401)
  const id=route.split('/')[2]
  if(id&&id in Object.prototype)deny()
- result=local(m,route+url.search,body,u,empty)
+ const p=u.projects.find(x=>x.id===id),part=route.split('/')[3]
+ const h=p?((u.repos??={})[id]??={refs:{},log:[],prs:[],releases:[]}):null
+ const read=async sha=>{if(!h?.log.some(x=>x.sha===sha))deny();return (await store.get('repos/'+id+'/'+sha)).json()}
+ if(p&&part==='git-stream'&&m==='GET')return exportGit(store,id,h)
+ if(p&&part==='history'){
+ if(m==='GET')result=h
+ else if(m==='POST')result=await repoAction(store,u,p,h,body)
+ else deny()
+ }else if(p&&part==='download')result=(await read(url.searchParams.get('sha'))).files
+ else if(p&&part==='search')result=search((await read(h.refs.main)).snapshot,url.searchParams.get('q')||'')
+ else {
+ const snap=h?.refs.main&&['map','docs','architecture','files'].includes(part)?(await read(h.refs.main)).snapshot:empty
+ result=local(m,route+url.search,body,u,snap)
+ if(p&&m==='DELETE'&&!part)delete u.repos[id]
+ }
  }
  if(m!=='GET'&&!await store.put('workspace-v1.json',JSON.stringify(s),{onlyIf:obj?{etagMatches:obj.etag}:{etagDoesNotMatch:'*'}}))continue
  const headers={'cache-control':'no-store'}
@@ -66,3 +82,4 @@ export default {async fetch(req,env){
  deny('Повтори сохранение',409)
  }catch(e){return e instanceof Response?e:Response.json({message:'Не удалось выполнить действие'},{status:400})}
 }}
+export {exportGit}

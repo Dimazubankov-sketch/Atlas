@@ -26,7 +26,8 @@ type State = {
   views: Record<string, MapViewDto>;
 };
 export function local(method: string, path: string, body: unknown, state?:State, snapshot=__ATLAS_SNAPSHOT__){
-const repo = {
+const ownerProject=state?.projects.find(p=>p.id===path.split('/')[2])
+const repo = ownerProject?{fullName:ownerProject.source?.fullName||ownerProject.name,htmlUrl:"",branch:"main",commit:ownerProject.source?.headSha||null}:{
   fullName: "Dimazubankov-sketch/Atlas",
   htmlUrl: "https://github.com/Dimazubankov-sketch/Atlas",
   branch: "main",
@@ -44,15 +45,7 @@ const fileNode = (path?: string) => {
   const f = files.find((f) => f.path === path);
   return f ? nodeId("file", f.id) : null;
 };
-const docs = [
-  {
-    path: "README.md",
-    title: "Atlas",
-    fileNode: fileNode("README.md"),
-    about: [],
-    headings: [],
-  },
-];
+const docs = Object.keys(texts).filter(p=>/\.md$/i.test(p)).map(path=>({path,title:path,fileNode:fileNode(path),about:[],headings:[]}))
 function initial(now: string): State {
   const fileCount = Object.keys(texts).length;
   return {

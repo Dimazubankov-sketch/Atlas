@@ -27,3 +27,32 @@ await a('/login',{...creds,password:'bad-password'},401)
 await a('/login',creds)
 assert.equal((await a('/projects')).projects[0].id,p.id)
 console.log('OK: registration, isolation, visibility, reactions, logout, login')
+const path='/projects/'+p.id,history=path+'/history'
+const blob=t=>Buffer.from(t).toString('base64')
+const files={'README.md':blob('Atlas hello'),'src/chat.ts':blob('export function sendMessage(){}'),'index.html':blob('<h1>v1</h1>')}
+const commit={action:'commit',files,message:'first',base:null}
+const first=await a(history,commit)
+await a(history,commit,409)
+await a(history,{action:'branch',branch:'test'})
+const second=await a(history,{...commit,base:first.refs.main,branch:'test',message:'edit',files:{...files,'index.html':blob('v2')}})
+assert.equal(second.refs.main,first.refs.main)
+const pr=await a(history,{action:'pr',branch:'test'})
+const merge=await a(history,{action:'merge',id:pr.prs[0].id})
+assert.equal(merge.log[0].parents.length,2)
+assert.equal((await a(path+'/search?q=chat'))[0].path,'src/chat.ts')
+assert.equal((await a(path+'/map')).map.nodes.length,6)
+assert.ok((await a(path+'/map?layer=architecture')).map.nodes.length>2)
+assert.equal((await a(path+'/download?sha='+first.refs.main))['index.html'],files['index.html'])
+console.log('OK: branches, stale commit, PR, merge, search, map, download',first.refs.main)
+import {exportGit} from '../dist/server/index.js'
+import {mkdtempSync,rmSync} from 'node:fs'
+import {execFileSync} from 'node:child_process'
+import {tmpdir} from 'node:os'
+const cwd=mkdtempSync(tmpdir()+'/atlas-git-')
+try{
+ const stream=await exportGit(env.BUCKET,p.id,merge)
+ execFileSync('git',['init','-q','-b','main'],{cwd})
+ execFileSync('git',['fast-import','--quiet'],{cwd,input:Buffer.from(await stream.arrayBuffer())})
+ assert.equal(execFileSync('git',['rev-parse','main'],{cwd}).toString().trim(),merge.refs.main)
+ console.log('OK: Git fast-import and commit identity')
+}finally{rmSync(cwd,{recursive:true})}

@@ -1,3 +1,4 @@
+import {account} from "../cloud"
 import { MAP_LAYERS, type MapDto, type MapLayer, type MapViewDto, type MapViewPatch, type ProjectDto } from "@atlas/shared";
 import { RiArrowLeftSLine, RiInformationLine, RiNodeTree } from "@remixicon/react";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
@@ -180,7 +181,7 @@ export function ProjectMapPage() {
                     : "Карта строится из настоящей структуры репозитория. Подключите репозиторий, и она появится здесь."}
               </p>
               <Link
-                to={map.sources.length ? `/projects/${id}` : `/projects/${id}/import`}
+                to={account||map.sources.length ? `/projects/${id}` : `/projects/${id}/import`}
                 className="mt-5 inline-flex h-11 items-center rounded-control bg-brand px-5 text-[15px] font-semibold text-white shadow-[0_6px_16px_rgb(117_36_245/0.28)] hover:bg-brand-strong"
               >
                 {map.sources.length ? "К проекту" : "Подключить репозиторий"}

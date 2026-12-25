@@ -1,3 +1,4 @@
+import {HistoryPanel} from "./history"
 import {account} from "./cloud"
 import type { FileEntryDto, GithubRepoDto, ProjectDto, SourceDto } from "@atlas/shared";
 import {
@@ -111,7 +112,7 @@ export function ProjectsPage() {
       <ul className="grid gap-4 sm:grid-cols-2">
         {projects.data?.map((p) => (
           <li key={p.id}>
-            <Link to={`/projects/${p.id}`} className="block h-full rounded-card border border-line bg-white p-5 shadow-card transition-colors hover:border-brand-soft">
+            <Link to={`/projects/${p.id}${p.source?"/map":""}`} className="block h-full rounded-card border border-line bg-white p-5 shadow-card transition-colors hover:border-brand-soft">
               <div className="flex items-start justify-between gap-3">
                 <p className="truncate text-[17px] font-bold">{p.name}</p>
                 <Visibility v={p.visibility} />
@@ -121,7 +122,7 @@ export function ProjectsPage() {
                 {p.source ? (
                   <>
                     <span className="truncate font-medium">{p.source.fullName}</span>
-                    <StorageBadge />
+                    {account?<span>Хранится в Atlas</span>:<StorageBadge />}
                     <SourceStatus s={p.source} />
                   </>
                 ) : (
@@ -168,7 +169,7 @@ function ProjectForm({ initial, submit, pending, error, label }: { initial?: Pro
           {(
             [
               ["private", "Приватный", "Видите только вы.", RiLock2Line],
-              ["public", "Публичный", "Каталог публичных проектов появится на этапе 11. До тех пор проект тоже видите только вы.", RiGlobalLine],
+              ["public", "Публичный", "В аккаунте Atlas проект доступен другим участникам, включая исходники основной ветки.", RiGlobalLine],
             ] as const
           ).map(([v, title, hint, Icon]) => (
             <label key={v} className="flex cursor-pointer gap-3 rounded-control border border-line p-3 has-checked:border-brand has-checked:bg-brand-wash">
@@ -240,8 +241,8 @@ export function ProjectFrame({ id, children }: { id: string; children: (p: Proje
         {p.description && <p className="mt-1 max-w-prose text-muted">{p.description}</p>}
       </div>
       <nav aria-label="Разделы проекта" className="mb-6 flex gap-6 overflow-x-auto border-b border-line">
-        {tab(`/projects/${id}`, "Обзор")}
-        {tab(`/projects/${id}/files`, "Структура файлов")}
+        {tab(`/projects/${id}`, account?"Изменения":"Обзор")}
+        {!account&&tab(`/projects/${id}/files`, "Структура файлов")}
         {tab(`/projects/${id}/docs`, "Документы")}
         {tab(`/projects/${id}/map`, "Карта")}
         {tab(`/projects/${id}/settings`, "Настройки")}
@@ -307,6 +308,7 @@ export function ProjectOverviewPage() {
   return (
     <ProjectFrame id={id}>
       {(p) => {
+        if(account)return <HistoryPanel id={id}/>;
         const s = p.source;
         if (!s) {
           if(import.meta.env.VITE_LOCAL) return <Card title="Локальный проект" description="Импорт GitHub доступен в серверной версии. В этом проекте можно вести задачи."><Link className="font-semibold text-brand" to={`/tasks/new?project=${p.id}`}>Создать задачу</Link></Card>;
@@ -334,7 +336,7 @@ export function ProjectOverviewPage() {
                   <SourceStatus s={s} />
                 </div>
                 <p className="flex flex-wrap items-center gap-2 text-sm text-muted">
-                  <StorageBadge />
+                  {account?<span>Хранится в Atlas</span>:<StorageBadge />}
                   Код остаётся на GitHub. В AtlasHub сохранены структура и сведения о репозитории.
                 </p>
                 {s.description && <p className="text-[15px] text-muted">{s.description}</p>}
@@ -710,7 +712,7 @@ export function ProjectSettingsPage() {
             {save.isSuccess && <div className="mb-4"><Alert tone="success">Сохранено.</Alert></div>}
             <ProjectForm key={p.updatedAt} initial={p} submit={save.mutate} pending={save.isPending} error={save.error} label="Сохранить" />
           </Card>
-          {p.source && (
+          {!account&&p.source && (
             <Card title="Источник кода" description={`Подключён ${p.source.fullName} (хранится на GitHub).`}>
               {!unlinkAsk ? (
                 <Button variant="secondary" onClick={() => setUnlinkAsk(true)}>
@@ -732,7 +734,7 @@ export function ProjectSettingsPage() {
               )}
             </Card>
           )}
-          <Card title="Удаление проекта" description="Проект и всё, что Atlas о нём сохранил, будут удалены без возможности восстановления. Репозиторий на GitHub не изменится.">
+          <Card title="Удаление проекта" description="Проект и всё, что Atlas о нём сохранил, будут удалены без возможности восстановления.">
             <form
               className="max-w-md space-y-3"
               onSubmit={(e) => {

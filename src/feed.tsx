@@ -1,3 +1,4 @@
+import {download} from "./history"
 import type {UserDto,ProjectDto} from '@atlas/shared'
 import {useQuery} from '@tanstack/react-query'
 import {RiSearchLine,RiAddLine,RiBookmarkLine,RiBookmarkFill,RiArrowRightUpLine,RiGitRepositoryLine} from '@remixicon/react'
@@ -15,7 +16,7 @@ const featured=[
 ] as const
 export function Feed({user,saved=false}:{user:UserDto,saved?:boolean}){
  const {handle}=useParams()
- const feed=useQuery<{id:string,title:string,author:string,about:string,active:boolean,count:number,name:string,bio:string}[]>({queryKey:['feed'],queryFn:()=>cloud('/feed'),enabled:!!import.meta.env.VITE_LOCAL&&!import.meta.env.DEV,staleTime:0})
+ const feed=useQuery<{ready:boolean,id:string,title:string,author:string,about:string,active:boolean,count:number,name:string,bio:string}[]>({queryKey:['feed'],queryFn:()=>cloud('/feed'),enabled:!!import.meta.env.VITE_LOCAL&&!import.meta.env.DEV,staleTime:0})
  const posts=(feed.data||[]).filter(p=>!handle||p.author===handle)
  const [search,setSearch]=useState('')
  const key='atlas.saved.'+user.id
@@ -41,7 +42,7 @@ export function Feed({user,saved=false}:{user:UserDto,saved?:boolean}){
  <button aria-label="В избранное" aria-pressed={active} className="absolute top-4 right-3 p-2 text-brand" onClick={()=>{const next=active?marks.filter(id=>id!==p.id):[...marks,p.id];localStorage.setItem(key,JSON.stringify(next));setMarks(next)}}>{active?<RiBookmarkFill size={20}/>:<RiBookmarkLine size={20}/>}</button>
  <footer className="mt-5 flex items-center gap-2 text-xs font-semibold text-muted"><RiGitRepositoryLine size={16}/>{p.tag}
  {post&&<><button type="button" className={post.active?'text-brand':'text-muted'} aria-label="Реакция" aria-pressed={post.active} onClick={async()=>{if(!account){location.hash='/access';return}await cloud('/like',{id:p.id,active:!post.active});feed.refetch()}}>{post.active?'♥':'♡'} {post.count}</button>
- <Link className="text-brand" to={'/author/'+p.author}>Автор</Link></>}
+ {post.ready&&<button onClick={()=>download("/public-zip?id="+p.id,p.title+".zip")}>ZIP ↓</button>}<Link className="text-brand" to={'/author/'+p.author}>Автор</Link></>}
   {external?<a className="ml-auto flex items-center gap-1" href={p.url} target="_blank" rel="noreferrer">GitHub<RiArrowRightUpLine size={16}/></a>:<Link className="ml-auto text-brand" to={p.url}>{p.url.startsWith('/author')?'Профиль →':'Открыть →'}</Link>}</footer></article>})}</div>
  {!items.length&&<p className="text-muted">{q?'Совпадений нет. Попробуй другое имя.':'Нажми на закладку рядом с названием проекта.'}</p>}
  </section>
