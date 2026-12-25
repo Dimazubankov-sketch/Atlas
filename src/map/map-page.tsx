@@ -10,7 +10,17 @@ import { Alert, Card } from "../ui";
 import { AnalysisSummary, ArchDetail } from "./arch-panel";
 import { FileContextPanel } from "../code/docs";
 import { infraDemoMap, syntheticMap } from "./demo";
-import { MapView } from "./map-view";
+import { Spatial as MapView } from "./spatial";
+
+import { local } from "../local";
+
+export function Showcase() {
+  const [layer, setLayer] = useState<MapLayer>("files");
+  const dto = useMemo(() => local("GET", "/showcase?layer=" + layer, null) as MapDto, [layer]);
+  return <MapView key={layer} dto={dto} view={{settings:{},nodes:{}}} save={()=>{}}
+    header={<><Crumb to="/projects" title="Atlas" note="Пример карты" />
+      <LayerSwitch layer={layer} busy={false} onChange={setLayer}/></>} />;
+}
 
 interface MapResponse {
   map: MapDto;

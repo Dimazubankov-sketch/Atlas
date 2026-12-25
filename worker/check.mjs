@@ -57,7 +57,7 @@ assert.equal((await b("/feed")).length, 0);
 await b("/projects/" + p.id, undefined, 400);
 await a(
   "/projects/" + p.id,
-  { name: p.name, visibility: "public",rights:"CC0" },
+  { name: p.name, visibility: "public", rights: "CC0" },
   200,
   "PATCH",
 );
@@ -186,7 +186,12 @@ await a(release, { action: "stop" });
 console.log(
   "OK: static releases, independent commits, rollback, private access and quotas",
 );
-await a(path, { name: p.name, visibility: "public",rights:"CC0" }, 200, "PATCH");
+await a(
+  path,
+  { name: p.name, visibility: "public", rights: "CC0" },
+  200,
+  "PATCH",
+);
 assert.equal(
   (await b("/follow", { handle: "one", active: true }))[0].following,
   true,
@@ -241,14 +246,16 @@ assert.equal(atob(pack["site/index.html"]), "v2");
 assert.ok(!pack["site/src/chat.ts"]);
 console.log("OK: domain validation and static server package");
 
-await b('/note',{id:p.id,text:'Забрать позже',saved:true})
-assert.equal((await b('/feed'))[0].note,'Забрать позже')
-assert.equal((await a('/feed'))[0].note,undefined)
-await b('/follow',{handle:'one',active:true})
-const author=await b('/author?handle=one')
-assert.equal(author.projects,1);assert.equal(author.followers,1);assert.equal(author.stars,1)
-await a('/projects',{name:'No terms',visibility:'public'},400)
-await a(path,{name:p.name,visibility:'private'},200,'PATCH')
-assert.equal((await b('/author?handle=one')).stars,0)
-assert.equal((await b('/author?handle=one')).projects,0)
-console.log('OK: public stats, CC0 opt-in, private notes')
+await b("/note", { id: p.id, text: "Забрать позже", saved: true });
+assert.equal((await b("/feed"))[0].note, "Забрать позже");
+assert.equal((await a("/feed"))[0].note, undefined);
+await b("/follow", { handle: "one", active: true });
+const author = await b("/author?handle=one");
+assert.equal(author.projects, 1);
+assert.equal(author.followers, 1);
+assert.equal(author.stars, 1);
+await a("/projects", { name: "No terms", visibility: "public" }, 400);
+await a(path, { name: p.name, visibility: "private" }, 200, "PATCH");
+assert.equal((await b("/author?handle=one")).stars, 0);
+assert.equal((await b("/author?handle=one")).projects, 0);
+console.log("OK: public stats, CC0 opt-in, private notes");

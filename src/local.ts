@@ -187,6 +187,9 @@ export function local(
     u = new URL(path, "https://atlas.local"),
     q = u.searchParams;
   const [, group, id, part, item, op] = u.pathname.split("/");
+  // The demo reads the bundled Atlas tree even if the guest copy was removed.
+  if (!state && method === "GET" && u.pathname === "/showcase")
+    return graph(initial(now).projects[0]!, q.get("layer") === "architecture");
   const data: State =
     state ?? JSON.parse(localStorage.getItem(key) || "null") ?? initial(now);
   const b = (

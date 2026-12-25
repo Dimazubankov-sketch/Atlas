@@ -31,7 +31,7 @@ import {
   ProjectSettingsPage,
   ProjectsPage,
 } from "./project-pages";
-import { MapDemoPage, MapIndexPage, ProjectMapPage } from "./map/map-page";
+import { Showcase, MapDemoPage, MapIndexPage, ProjectMapPage } from "./map/map-page";
 import { CodeIndexPage, CodePage } from "./code/code-page";
 import { DocsPage } from "./code/docs";
 import { AgentsPage } from "./agents-page";
@@ -81,11 +81,11 @@ function Screens() {
     <Routes>
       <Route element={<AppShell user={user} />}>
         <Route index element={<Feed user={user} />} />
-        <Route path="saved" element={<Feed user={user} saved />} />
-        <Route path="profile" element={<Feed user={user} own />} />
+        <Route path="saved" element={<Feed key="saved" user={user} saved />} />
+        <Route path="profile" element={<Feed key="profile" user={user} own />} />
         <Route path="profile/edit" element={<ProfilePage user={user} />} />
         <Route path="access" element={<Access />} />{" "}
-        <Route path="author/:handle" element={<Feed user={user} />} />
+        <Route path="author/:handle" element={<Feed key="author" user={user} />} />
         <Route path="mods" element={<Mods />} />
         <Route path="settings" element={<SettingsPage user={user} />} />
         <Route path="projects" element={<ProjectsPage />} />
@@ -108,6 +108,7 @@ function Screens() {
         <Route path="tasks" element={<TasksPage />} />
         <Route path="tasks/new" element={<TaskNewPage />} />
         <Route path="tasks/:task" element={<TaskPage />} />
+        {import.meta.env.VITE_LOCAL && <Route path="showcase" element={<Showcase />} />}
         <Route path="map" element={<MapIndexPage />} />
         {/* Test data for the map engine: development builds, or a build made with VITE_MAP_DEMO for measurements. */}
         {(import.meta.env.DEV || import.meta.env.VITE_MAP_DEMO) && (

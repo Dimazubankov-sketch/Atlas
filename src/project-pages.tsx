@@ -95,6 +95,7 @@ export function ProjectsPage() {
         <div>
           <h1 className="text-2xl font-bold md:text-[28px]">Мои проекты</h1>
           <p className="mt-1 text-muted">Здесь собраны ваши открытые и приватные репозитории.</p>
+          {import.meta.env.VITE_LOCAL && <Link to="/showcase" className="text-sm text-brand font-semibold hover:underline">Посмотреть 3D-карту Atlas ↗</Link>}
         </div>
         <Link to="/projects/new" className="inline-flex h-11 items-center gap-2 rounded-control bg-brand px-5 text-[15px] font-semibold text-white shadow-[0_6px_16px_rgb(117_36_245/0.28)] hover:bg-brand-strong">
           <RiAddLine size={20} aria-hidden />

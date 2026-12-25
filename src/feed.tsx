@@ -1,6 +1,6 @@
-import {Author} from "./author"
-import {RiStarLine,RiStarFill,RiEdit2Line} from "@remixicon/react"
-import {useQueryClient} from "@tanstack/react-query"
+import { Author } from "./author";
+import { RiStarLine, RiStarFill, RiEdit2Line } from "@remixicon/react";
+import { useQueryClient } from "@tanstack/react-query";
 import { download } from "./history";
 import type { UserDto, ProjectDto } from "@atlas/shared";
 import { useQuery } from "@tanstack/react-query";
@@ -46,20 +46,27 @@ const featured = [
 ] as const;
 export function Feed({
   user,
-  saved = false,own=false,
+  saved = false,
+  own = false,
 }: {
   user: UserDto;
-  saved?: boolean;own?:boolean;
+  saved?: boolean;
+  own?: boolean;
 }) {
-  const params=useParams()
- const handle=own?user.username:params.handle
- const qc=useQueryClient()
- const [editing,edit]=useState(""), [message,say]=useState("")
- const [pending,setPending]=useState(false)
- const [notes,saveNotes]=useState<Record<string,string>>(()=>JSON.parse(localStorage.getItem("notes."+user.id)||"{}"))
+  const params = useParams();
+  const handle = own ? user.username : params.handle;
+  const qc = useQueryClient();
+  const [editing, edit] = useState(""),
+    [message, say] = useState("");
+  const [pending, setPending] = useState(false);
+  const [notes, saveNotes] = useState<Record<string, string>>(() =>
+    JSON.parse(localStorage.getItem("notes." + user.id) || "{}"),
+  );
   const feed = useQuery<
     {
-      following: boolean; note?:string; cc0?:boolean;
+      following: boolean;
+      note?: string;
+      cc0?: boolean;
       ready: boolean;
       live: boolean;
       id: string;
@@ -79,7 +86,9 @@ export function Feed({
   });
   const [mode, choose] = useState("Рекомендации");
   const posts = (feed.data || []).filter((p) =>
-    handle ? (!own||!!account)&&p.author === handle : mode !== "Подписки" || p.following,
+    handle
+      ? (!own || !!account) && p.author === handle
+      : mode !== "Подписки" || p.following,
   );
   const [search, setSearch] = useState("");
   const key = "atlas.saved." + user.id;
@@ -93,7 +102,7 @@ export function Feed({
         (r) => r.projects,
       ),
   });
-  const q = search.trim().toLowerCase().replace(/^@/, "");
+  const q = handle ? "" : search.trim().toLowerCase().replace(/^@/, "");
   const rows = [
     ...posts.map((p) => ({
       ...p,
@@ -103,7 +112,10 @@ export function Feed({
           ? "/projects/" + p.id
           : "/author/" + p.author,
     })),
-    ...(account || (handle&&!own) || mode === "Подписки" ? [] : projects.data || [])
+    ...(account || (handle && !own) || mode === "Подписки"
+      ? []
+      : projects.data || []
+    )
       .filter((p) => p.visibility === "public")
       .map((p) => ({
         id: p.id,
@@ -127,48 +139,80 @@ export function Feed({
       url: "https://github.com/" + author + "/" + title,
     })),
   ];
-  async function note(id:string,text:string,save:boolean,remote:boolean){
-   setPending(true);say("")
-   try{
-    if(remote&&account){ await cloud('/note',{id,text,saved:save});await feed.refetch() }
-    const next=save?[...new Set([...marks,id])]:marks.filter(x=>x!==id)
-    localStorage.setItem(key,JSON.stringify(next));setMarks(next)
-    if(!remote||!account){const copy={...notes};if(save)copy[id]=text;else delete copy[id];localStorage.setItem("notes."+user.id,JSON.stringify(copy));saveNotes(copy)}
-    edit("")
-   }catch{say('Не удалось сохранить заметку')}finally{setPending(false)}
+  async function note(
+    id: string,
+    text: string,
+    save: boolean,
+    remote: boolean,
+  ) {
+    setPending(true);
+    say("");
+    try {
+      if (remote && account) {
+        await cloud("/note", { id, text, saved: save });
+        await feed.refetch();
+      }
+      const next = save
+        ? [...new Set([...marks, id])]
+        : marks.filter((x) => x !== id);
+      localStorage.setItem(key, JSON.stringify(next));
+      setMarks(next);
+      if (!remote || !account) {
+        const copy = { ...notes };
+        if (save) copy[id] = text;
+        else delete copy[id];
+        localStorage.setItem("notes." + user.id, JSON.stringify(copy));
+        saveNotes(copy);
+      }
+      edit("");
+    } catch {
+      say("Не удалось сохранить заметку");
+    } finally {
+      setPending(false);
+    }
   }
   const items = rows.filter(
     (p) =>
-      (!saved || marks.includes(p.id)||posts.some(x=>x.id===p.id&&x.note!==undefined)) &&
-      [p.author + "/" + p.title, p.about, p.tag]
+      (!saved ||
+        (account && posts.some((x) => x.id === p.id)
+          ? posts.some((x) => x.id === p.id && x.note !== undefined)
+          : marks.includes(p.id))) &&
+      [p.author + "/" + p.title, "name" in p ? p.name : "", p.about, p.tag]
         .join(" ")
         .toLowerCase()
         .includes(q),
   );
   return (
     <section>
-      {handle&&<Author handle={handle} user={user} localCount={rows.length}/>}
-      {message&&<button onClick={()=>say("")} role="status" className="text-danger">{message}</button>}
-      {!handle&&      <div className="flex flex-wrap gap-3 mb-8">
-        <label className="flex items-center flex-1 gap-3 min-w-48 h-12 bg-[#f6f5f9] px-4 rounded-2xl focus-within:ring-2 ring-brand-soft">
-          <RiSearchLine size={21} className="text-muted" />
-          <input
-            type="search"
-            placeholder="Автор или репозиторий"
-            className="outline-none! w-full min-w-0"
-            value={search}
-            onChange={(e) => setSearch(e.target.value)}
-          />
-        </label>
-        <Link
-          to="/projects/new"
-          className="flex items-center justify-center text-white bg-brand hover:bg-brand-strong px-5 rounded-2xl gap-2 h-12 font-bold text-sm max-sm:w-full"
-        >
-          <RiAddLine size={20} />
-          Создать репозиторий
-        </Link>
-      </div>
-      }
+      {handle && (
+        <Author handle={handle} user={user} localCount={rows.length} />
+      )}
+      {message && (
+        <button onClick={() => say("")} role="status" className="text-danger">
+          {message}
+        </button>
+      )}
+      {!handle && (
+        <div className="flex flex-wrap gap-3 mb-8">
+          <label className="flex items-center flex-1 gap-3 min-w-48 h-12 bg-[#f6f5f9] px-4 rounded-2xl focus-within:ring-2 ring-brand-soft">
+            <RiSearchLine size={21} className="text-muted" />
+            <input
+              type="search"
+              placeholder="Автор или репозиторий"
+              className="outline-none! w-full min-w-0"
+              value={search}
+              onChange={(e) => setSearch(e.target.value)}
+            />
+          </label>
+          <Link
+            to="/projects/new"
+            className="flex items-center justify-center text-white bg-brand hover:bg-brand-strong px-5 rounded-2xl gap-2 h-12 font-bold text-sm max-sm:w-full"
+          >
+            <RiAddLine size={20} />
+            Создать репозиторий
+          </Link>
+        </div>
+      )}
       {!handle && !saved && (
         <div className="flex gap-4 text-sm font-bold mb-5 overflow-x-auto">
           {["Рекомендации", "Подписки", "Новые"].map((m) => (
@@ -192,33 +236,214 @@ export function Feed({
       <div className="grid lg:grid-cols-2 gap-4">
         {items.map((p) => {
           const post = posts.find((r) => r.id === p.id);
-          const memo=post?.note??notes[p.id]??""
-          const active=post?.note!==undefined||marks.includes(p.id)
-          const external=p.url.startsWith("https:")
-          return <article key={p.id} className="relative flex flex-col min-w-0 border border-line rounded-card p-5 shadow-card">
-            <div className="flex items-center gap-3">
-             <span className="shrink-0 size-11 rounded-2xl grid place-items-center bg-brand-wash text-brand font-extrabold text-xl">{p.title.slice(0,1).toUpperCase()}</span>
-             <div className="flex-1 min-w-0"><h2 className="text-lg font-extrabold truncate">{external?<a target="_blank" rel="noreferrer" href={p.url}>{p.title}</a>:<Link to={p.url}>{p.title}</Link>}</h2>
-             {post?<Link className="text-brand text-sm truncate block" to={"/author/"+p.author}>@{p.author}</Link>:<span className="text-sm text-muted truncate block">@{p.author}</span>}</div>
-             <button className="glass size-10 shrink-0" aria-label={active?"Убрать из избранного":"Сохранить на потом"} disabled={pending} aria-pressed={active} onClick={()=>{if(active&&memo){edit(p.id);return}note(p.id,"",!active,!!post)}}>{active?<RiBookmarkFill size={19} className="text-brand"/>:<RiBookmarkLine size={19}/>}</button>
-            </div>
-            <p className="mt-4 mb-auto text-sm break-words line-clamp-3 leading-6">{p.about}</p>
-            {memo&&editing!==p.id&&<button className="text-left mt-3 break-words rounded-xl bg-brand-wash p-3 text-sm" onClick={()=>edit(p.id)}>{memo}</button>}
-            {editing===p.id&&<form className="grid mt-3 gap-2" onSubmit={e=>{e.preventDefault();note(p.id,String(new FormData(e.currentTarget).get('memo')).trim(),true,!!post)}}>
-            <textarea autoFocus className="rounded-xl border border-line p-3 text-sm" placeholder="Личная заметка" name="memo" defaultValue={memo} maxLength={500}/>
-            <div className="flex flex-wrap gap-3 text-sm font-semibold"><button disabled={pending} className="text-brand">Сохранить</button><button type="button" onClick={()=>edit("")}>Отмена</button>{active&&<button className="text-danger" type="button" disabled={pending} onClick={()=>note(p.id,"",false,!!post)}>Убрать из избранного</button>}</div></form>}
-            <footer className="flex items-center mt-5 flex-wrap gap-2 text-sm">
-            {post?<button className="glass gap-1 h-10 px-3" disabled={pending} aria-label={post.active?"Убрать звезду":"Поставить звезду"} aria-pressed={post.active} onClick={async()=>{
-              if(!account){location.hash='/access';return}
-              setPending(true)
-              try{qc.setQueryData(['feed'],await cloud('/like',{id:p.id,active:!post.active}));qc.invalidateQueries({queryKey:['author',p.author]})}catch{say("Не удалось изменить звезду")}finally{setPending(false)}
-             }}>{post.active?<RiStarFill color="#f2ab27" size={19}/>:<RiStarLine size={19}/>} {post.count}</button>:<span className="text-muted text-xs">{p.tag}</span>}
-            <button className="glass size-10" title="Личная заметка" aria-label="Личная заметка" onClick={()=>edit(editing===p.id?"":p.id)}><RiEdit2Line size={18}/></button>
-            {post?.live&&<a target="_blank" rel="noreferrer" href={"/published/"+p.id+"/"}>Сайт ↗</a>}
-            {post?.ready?<button className="glass h-10 px-3 ml-auto" onClick={()=>download("/public-zip?id="+p.id,p.title+".zip").catch(()=>say("Загрузка недоступна"))}>Скачать ZIP</button>:external?<a target="_blank" rel="noreferrer" className="ml-auto text-brand" href={p.url}>GitHub ↗</a>:!handle||!post?<Link className="ml-auto text-brand" to={p.url}>Открыть →</Link>:<small className="ml-auto text-muted">Нет коммитов</small>}
-            </footer>
-            {post?.ready&&<small className="mt-3 text-muted">{post.cc0?"Материалы автора · CC0 1.0":"Условия использования уточни у автора"}</small>}
-          </article>
+          const memo = post?.note ?? notes[p.id] ?? "";
+          const active =
+            post && account ? post.note !== undefined : marks.includes(p.id);
+          const external = p.url.startsWith("https:");
+          return (
+            <article
+              key={p.id}
+              className="relative flex flex-col min-w-0 border border-line rounded-card p-5 shadow-card"
+            >
+              <div className="flex items-center gap-3">
+                <span className="shrink-0 size-11 rounded-2xl grid place-items-center bg-brand-wash text-brand font-extrabold text-xl">
+                  {p.title.slice(0, 1).toUpperCase()}
+                </span>
+                <div className="flex-1 min-w-0">
+                  <h2 className="text-lg font-extrabold truncate">
+                    {external ? (
+                      <a target="_blank" rel="noreferrer" href={p.url}>
+                        {p.title}
+                      </a>
+                    ) : (
+                      <Link to={p.url}>{p.title}</Link>
+                    )}
+                  </h2>
+                  {post ? (
+                    <Link
+                      className="text-brand text-sm truncate block"
+                      to={"/author/" + p.author}
+                    >
+                      @{p.author}
+                    </Link>
+                  ) : (
+                    <span className="text-sm text-muted truncate block">
+                      @{p.author}
+                    </span>
+                  )}
+                </div>
+                <button
+                  className="glass size-10 shrink-0"
+                  aria-label={
+                    active ? "Убрать из избранного" : "Сохранить на потом"
+                  }
+                  disabled={pending}
+                  aria-pressed={active}
+                  onClick={() => {
+                    if (active && memo) {
+                      edit(p.id);
+                      return;
+                    }
+                    note(p.id, "", !active, !!post);
+                  }}
+                >
+                  {active ? (
+                    <RiBookmarkFill size={19} className="text-brand" />
+                  ) : (
+                    <RiBookmarkLine size={19} />
+                  )}
+                </button>
+              </div>
+              <p className="mt-4 mb-auto text-sm break-words line-clamp-3 leading-6">
+                {p.about}
+              </p>
+              {memo && editing !== p.id && (
+                <button
+                  className="text-left mt-3 break-words rounded-xl bg-brand-wash p-3 text-sm"
+                  onClick={() => edit(p.id)}
+                >
+                  {memo}
+                </button>
+              )}
+              {editing === p.id && (
+                <form
+                  className="grid mt-3 gap-2"
+                  onSubmit={(e) => {
+                    e.preventDefault();
+                    note(
+                      p.id,
+                      String(new FormData(e.currentTarget).get("memo")).trim(),
+                      true,
+                      !!post,
+                    );
+                  }}
+                >
+                  <textarea
+                    autoFocus
+                    className="rounded-xl border border-line p-3 text-sm"
+                    placeholder="Личная заметка"
+                    name="memo"
+                    defaultValue={memo}
+                    maxLength={500}
+                  />
+                  <div className="flex flex-wrap gap-3 text-sm font-semibold">
+                    <button disabled={pending} className="text-brand">
+                      Сохранить
+                    </button>
+                    <button type="button" onClick={() => edit("")}>
+                      Отмена
+                    </button>
+                    {active && (
+                      <button
+                        className="text-danger"
+                        type="button"
+                        disabled={pending}
+                        onClick={() => note(p.id, "", false, !!post)}
+                      >
+                        Убрать из избранного
+                      </button>
+                    )}
+                  </div>
+                </form>
+              )}
+              <footer className="flex items-center mt-5 flex-wrap gap-2 text-sm">
+                {post ? (
+                  <button
+                    className="glass gap-1 h-10 px-3"
+                    disabled={pending}
+                    aria-label={
+                      post.active ? "Убрать звезду" : "Поставить звезду"
+                    }
+                    aria-pressed={post.active}
+                    onClick={async () => {
+                      if (!account) {
+                        location.hash = "/access";
+                        return;
+                      }
+                      setPending(true);
+                      try {
+                        qc.setQueryData(
+                          ["feed"],
+                          await cloud("/like", {
+                            id: p.id,
+                            active: !post.active,
+                          }),
+                        );
+                        qc.invalidateQueries({
+                          queryKey: ["author", p.author],
+                        });
+                      } catch {
+                        say("Не удалось изменить звезду");
+                      } finally {
+                        setPending(false);
+                      }
+                    }}
+                  >
+                    {post.active ? (
+                      <RiStarFill color="#f2ab27" size={19} />
+                    ) : (
+                      <RiStarLine size={19} />
+                    )}{" "}
+                    {post.count}
+                  </button>
+                ) : (
+                  <span className="text-muted text-xs">{p.tag}</span>
+                )}
+                <button
+                  className="glass size-10"
+                  title="Личная заметка"
+                  aria-label="Личная заметка"
+                  onClick={() => edit(editing === p.id ? "" : p.id)}
+                >
+                  <RiEdit2Line size={18} />
+                </button>
+                {post?.live && (
+                  <a
+                    target="_blank"
+                    rel="noreferrer"
+                    href={"/published/" + p.id + "/"}
+                  >
+                    Сайт ↗
+                  </a>
+                )}
+                {post?.ready ? (
+                  <button
+                    className="glass h-10 px-3 ml-auto"
+                    onClick={() =>
+                      download(
+                        "/public-zip?id=" + p.id,
+                        p.title + ".zip",
+                      ).catch(() => say("Загрузка недоступна"))
+                    }
+                  >
+                    Скачать ZIP
+                  </button>
+                ) : external ? (
+                  <a
+                    target="_blank"
+                    rel="noreferrer"
+                    className="ml-auto text-brand"
+                    href={p.url}
+                  >
+                    GitHub ↗
+                  </a>
+                ) : !handle || !post ? (
+                  <Link className="ml-auto text-brand" to={p.url}>
+                    Открыть →
+                  </Link>
+                ) : (
+                  <small className="ml-auto text-muted">Нет коммитов</small>
+                )}
+              </footer>
+              {post?.ready && (
+                <small className="mt-3 text-muted">
+                  {post.cc0
+                    ? "Материалы автора · CC0 1.0"
+                    : "Условия использования уточни у автора"}
+                </small>
+              )}
+            </article>
+          );
         })}
       </div>
       {!items.length && (

@@ -218,22 +218,56 @@ export default {
             });
             result = { user: u.user };
           }
-        } else if(route==="/author"&&m==="GET"){
- const t=s.members.find(t=>t.user.username===url.searchParams.get("handle"))
- if(!t)deny("Автор не найден",404)
- const ids=new Set(t.projects.filter(p=>p.visibility==="public").map(p=>p.id))
- result={name:t.user.displayName,bio:t.user.bio,avatar:t.avatar,projects:ids.size,stars:s.likes.filter(l=>ids.has(l.id)).length,followers:s.members.filter(x=>x.following?.includes(t.user.username)).length,following:!!u?.following?.includes(t.user.username)}
- }else if(route==="/avatar"&&m==="POST"){
- if(!u||req.headers.get("X-Atlas-User")!==uid||typeof body.value!=="string"||body.value.length>60000||!/^data:image\/jpeg;base64,[a-zA-Z0-9+/=]+$/.test(body.value))deny()
- u.avatar=body.value
- result={ok:true}
- }else if(route==="/note"&&m==="POST"){
- if(!u||req.headers.get("X-Atlas-User")!==uid||!s.members.some(t=>t.projects.some(p=>p.id===body.id&&p.visibility==="public"))||typeof body.text!=="string"||body.text.length>500)deny()
- u.notes??={}
- if(body.saved)u.notes[body.id]=body.text
- else delete u.notes[body.id]
- result={ok:true}
- } else if (route === "/public-zip" && m === "GET") {
+        } else if (route === "/author" && m === "GET") {
+          const t = s.members.find(
+            (t) => t.user.username === url.searchParams.get("handle"),
+          );
+          if (!t) deny("Автор не найден", 404);
+          const ids = new Set(
+            t.projects
+              .filter((p) => p.visibility === "public")
+              .map((p) => p.id),
+          );
+          result = {
+            name: t.user.displayName,
+            bio: t.user.bio,
+            avatar: t.avatar,
+            projects: ids.size,
+            stars: s.likes.filter((l) => ids.has(l.id)).length,
+            followers: s.members.filter((x) =>
+              x.following?.includes(t.user.username),
+            ).length,
+            following: !!u?.following?.includes(t.user.username),
+          };
+        } else if (route === "/avatar" && m === "POST") {
+          if (
+            !u ||
+            req.headers.get("X-Atlas-User") !== uid ||
+            typeof body.value !== "string" ||
+            body.value.length > 60000 ||
+            !/^data:image\/jpeg;base64,[a-zA-Z0-9+/=]+$/.test(body.value)
+          )
+            deny();
+          u.avatar = body.value;
+          result = { ok: true };
+        } else if (route === "/note" && m === "POST") {
+          if (
+            !u ||
+            req.headers.get("X-Atlas-User") !== uid ||
+            !s.members.some((t) =>
+              t.projects.some(
+                (p) => p.id === body.id && p.visibility === "public",
+              ),
+            ) ||
+            typeof body.text !== "string" ||
+            body.text.length > 500
+          )
+            deny();
+          u.notes ??= {};
+          if (body.saved) u.notes[body.id] = body.text;
+          else delete u.notes[body.id];
+          result = { ok: true };
+        } else if (route === "/public-zip" && m === "GET") {
           const id = url.searchParams.get("id"),
             owner = s.members.find((t) =>
               t.projects.some((p) => p.id === id && p.visibility === "public"),
@@ -263,7 +297,9 @@ export default {
             t.projects
               .filter((p) => p.visibility === "public")
               .map((p) => ({
-                following: !!u?.following?.includes(t.user.username), note:u?.notes?.[p.id],cc0:!!p.cc0,
+                following: !!u?.following?.includes(t.user.username),
+                note: u?.notes?.[p.id],
+                cc0: !!p.cc0,
                 ready: !!p.source,
                 live: !!t.repos?.[p.id]?.live,
                 id: p.id,
@@ -378,10 +414,23 @@ export default {
               ["map", "docs", "architecture", "files"].includes(part)
                 ? (await read(h.refs.main)).snapshot
                 : empty;
-            const editing=(m==="POST"&&route==="/projects")||(m==="PATCH"&&route==="/projects/"+id)
- if(editing&&body.visibility==="public"&&p?.visibility!=="public"&&body.rights!=="CC0")deny("Подтверди условия публикации",400)
- result = local(m, route + url.search, body, u, snap);
- if(editing&&result.project?.visibility==="public"&&body.rights==="CC0")result.project.cc0=true
+            const editing =
+              (m === "POST" && route === "/projects") ||
+              (m === "PATCH" && route === "/projects/" + id);
+            if (
+              editing &&
+              body.visibility === "public" &&
+              p?.visibility !== "public" &&
+              body.rights !== "CC0"
+            )
+              deny("Подтверди условия публикации", 400);
+            result = local(m, route + url.search, body, u, snap);
+            if (
+              editing &&
+              result.project?.visibility === "public" &&
+              body.rights === "CC0"
+            )
+              result.project.cc0 = true;
             if (p && m === "DELETE" && !part) {
               delete u.repos[id];
               u.keys = u.keys?.filter((k) => k.project !== id);

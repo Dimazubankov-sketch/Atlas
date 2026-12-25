@@ -273,6 +273,7 @@ export class MapRenderer {
     labels.sort((a, b) => (b === sel ? 1e6 : this.rs[b]!) - (a === sel ? 1e6 : this.rs[a]!));
     const limit = flat ? 40 : phone ? 70 : 150;
     this.boxes.length = 0;
+    const dark = typeof document !== "undefined" && document.documentElement.dataset.theme === "dark";
     let drawn = 0;
     ctx.textAlign = "center";
     ctx.textBaseline = "top";
@@ -296,11 +297,11 @@ export class MapRenderer {
       if (!free && i !== sel) continue;
       this.boxes.push(x0, y, x1, y1);
       ctx.globalAlpha = e.alpha[i]! * (lit(i) ? 1 : 0.35);
-      // A white edge keeps a name readable over lines.
+      // A contrasting edge keeps a name readable over lines.
       ctx.lineWidth = 3.5;
-      ctx.strokeStyle = "rgba(255,255,255,0.92)";
+      ctx.strokeStyle = dark ? "#131223ee" : "rgba(255,255,255,0.92)";
       ctx.strokeText(text, x, y);
-      ctx.fillStyle = INK;
+      ctx.fillStyle = dark ? "#f7f5ff" : INK;
       ctx.fillText(text, x, y);
       drawn++;
     }
