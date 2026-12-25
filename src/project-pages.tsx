@@ -140,6 +140,7 @@ export function ProjectsPage() {
 // ── Создать проект / настройки: одна форма ──
 
 function ProjectForm({ initial, submit, pending, error, label }: { initial?: ProjectDto; submit: (v: Record<string, string>) => void; pending: boolean; error: unknown; label: string }) {
+  const [open,setOpen]=useState(initial?.visibility==="public")
   return (
     <form
       className="max-w-lg space-y-4"
@@ -173,7 +174,7 @@ function ProjectForm({ initial, submit, pending, error, label }: { initial?: Pro
             ] as const
           ).map(([v, title, hint, Icon]) => (
             <label key={v} className="flex cursor-pointer gap-3 rounded-control border border-line p-3 has-checked:border-brand has-checked:bg-brand-wash">
-              <input type="radio" name="visibility" value={v} defaultChecked={(initial?.visibility ?? "private") === v} className="mt-1 accent-brand" />
+              <input type="radio" name="visibility" onChange={()=>setOpen(v==="public")} value={v} defaultChecked={(initial?.visibility ?? "private") === v} className="mt-1 accent-brand" />
               <span>
                 <span className="flex items-center gap-1.5 font-semibold">
                   <Icon size={16} aria-hidden />
@@ -185,6 +186,7 @@ function ProjectForm({ initial, submit, pending, error, label }: { initial?: Pro
           ))}
         </div>
       </fieldset>
+      {account&&open&&<div className="rounded-2xl bg-brand-wash p-4 text-sm leading-6"><label><input type="checkbox" className="mr-2 accent-brand" name="rights" value="CC0" required={initial?.visibility!=="public"} defaultChecked={!!(initial as any)?.cc0}/>Я вправе опубликовать этот проект и передаю свои материалы под CC0. Их можно копировать, изменять и использовать в коммерческих целях. Отозвать это разрешение нельзя. За публикацию отвечаю я.</label><p className="mt-2">Условия сторонних материалов сохраняются. <a className="text-brand underline" href="https://creativecommons.org/publicdomain/zero/1.0/deed.ru" target="_blank" rel="noreferrer">CC0 1.0</a></p></div>}
       <Button type="submit" loading={pending}>
         {label}
       </Button>

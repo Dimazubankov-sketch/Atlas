@@ -56,7 +56,7 @@ export function ProfilePage({ user }: { user: UserDto }) {
   });
   return (
     <>
-      <PageTitle title="Профиль" />
+      <Link to="/profile" className="text-brand">← Моя страница</Link><PageTitle title="Редактировать профиль" />
       <div className="space-y-5">
         <Card>
           <div className="flex flex-wrap items-center gap-5">
@@ -75,7 +75,6 @@ export function ProfilePage({ user }: { user: UserDto }) {
             </div>
           </div>
         </Card>
-        <Link className="block font-bold text-brand" to={'/author/'+user.username}>Открытые проекты и реакции →</Link>
         <Card
           title="Данные профиля"
           

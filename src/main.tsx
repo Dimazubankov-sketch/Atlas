@@ -82,7 +82,8 @@ function Screens() {
       <Route element={<AppShell user={user} />}>
         <Route index element={<Feed user={user} />} />
         <Route path="saved" element={<Feed user={user} saved />} />
-        <Route path="profile" element={<ProfilePage user={user} />} />
+        <Route path="profile" element={<Feed user={user} own />} />
+        <Route path="profile/edit" element={<ProfilePage user={user} />} />
         <Route path="access" element={<Access />} />{" "}
         <Route path="author/:handle" element={<Feed user={user} />} />
         <Route path="mods" element={<Mods />} />
