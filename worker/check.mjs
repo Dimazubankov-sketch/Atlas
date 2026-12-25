@@ -232,3 +232,11 @@ assert.equal((await a(path + "/diff?pr=" + request))[0].path, "index.html");
 console.log(
   "OK: read-only denial, scoped AI changes, review and unchanged main",
 );
+await a(release, { action: "domain", domain: "https://bad/path" }, 409);
+await a(release, { action: "domain", domain: "app.example.org" });
+await a(release, { action: "rollback", id: v1.live });
+const pack = await a(path + "/vps");
+assert.match(atob(pack.Caddyfile), /app\.example\.org/);
+assert.equal(atob(pack["site/index.html"]), "v2");
+assert.ok(!pack["site/src/chat.ts"]);
+console.log("OK: domain validation and static server package");

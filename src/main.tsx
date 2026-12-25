@@ -1,7 +1,8 @@
-import {Mods} from "./mods"
-import {ReleasePage} from "./release"
-import {Connect} from "./connect";
-import {account,connect} from "./cloud";import {Access} from "./access";
+import { Mods } from "./mods";
+import { ReleasePage } from "./release";
+import { Connect } from "./connect";
+import { account, connect } from "./cloud";
+import { Access } from "./access";
 import {
   QueryClient,
   QueryClientProvider,
@@ -20,7 +21,7 @@ import { SIGNED_OUT_EVENT, signedOut, useMe, useServerInfo } from "./api";
 import "./index.css";
 import { IntegrationsPage } from "./github-page";
 import { HubPage } from "./hub-page";
-import {Feed} from "./feed";
+import { Feed } from "./feed";
 import { ProfilePage, SettingsPage } from "./pages";
 import {
   NewProjectPage,
@@ -79,10 +80,12 @@ function Screens() {
   return (
     <Routes>
       <Route element={<AppShell user={user} />}>
-        <Route index element={<Feed user={user} />} /><Route path="saved" element={<Feed user={user} saved />} />
+        <Route index element={<Feed user={user} />} />
+        <Route path="saved" element={<Feed user={user} saved />} />
         <Route path="profile" element={<ProfilePage user={user} />} />
-        <Route path="access" element={<Access/>}/> <Route path="author/:handle" element={<Feed user={user} />}/>
-        <Route path="mods" element={<Mods/>}/>
+        <Route path="access" element={<Access />} />{" "}
+        <Route path="author/:handle" element={<Feed user={user} />} />
+        <Route path="mods" element={<Mods />} />
         <Route path="settings" element={<SettingsPage user={user} />} />
         <Route path="projects" element={<ProjectsPage />} />
         <Route path="projects/new" element={<NewProjectPage />} />
@@ -90,12 +93,17 @@ function Screens() {
         <Route path="projects/:id/files" element={<ProjectFilesPage />} />
         <Route path="projects/:id/import" element={<ProjectImportPage />} />
         <Route path="projects/:id/settings" element={<ProjectSettingsPage />} />
-        {account&&<Route path="projects/:id/release" element={<ReleasePage/>}/>}
+        {account && (
+          <Route path="projects/:id/release" element={<ReleasePage />} />
+        )}
         <Route path="projects/:id/map" element={<ProjectMapPage />} />
         <Route path="projects/:id/code/:file" element={<CodePage />} />
         <Route path="projects/:id/docs" element={<DocsPage />} />
         <Route path="code" element={<CodeIndexPage />} />
-        <Route path="agents" element={import.meta.env.VITE_LOCAL?<Connect/>:<AgentsPage />} />
+        <Route
+          path="agents"
+          element={import.meta.env.VITE_LOCAL ? <Connect /> : <AgentsPage />}
+        />
         <Route path="tasks" element={<TasksPage />} />
         <Route path="tasks/new" element={<TaskNewPage />} />
         <Route path="tasks/:task" element={<TaskPage />} />
@@ -128,12 +136,16 @@ function Screens() {
 installZoomGuard();
 
 const Router = import.meta.env.VITE_LOCAL ? HashRouter : BrowserRouter;
-connect().catch(()=>{}).finally(()=>createRoot(document.getElementById("root")!).render(
-  <StrictMode>
-    <QueryClientProvider client={queryClient}>
-      <Router>
-        <App />
-      </Router>
-    </QueryClientProvider>
-  </StrictMode>,
-));
+connect()
+  .catch(() => {})
+  .finally(() =>
+    createRoot(document.getElementById("root")!).render(
+      <StrictMode>
+        <QueryClientProvider client={queryClient}>
+          <Router>
+            <App />
+          </Router>
+        </QueryClientProvider>
+      </StrictMode>,
+    ),
+  );

@@ -1,5 +1,5 @@
 import { tool, propose } from "./proposal.js";
-import { release, serve } from "./release.js";
+import { release, serve, vps } from "./release.js";
 import { rpc } from "./mcp.js";
 const digest = async (s) =>
   Array.from(
@@ -315,7 +315,9 @@ export default {
                       ? "Удалён"
                       : "Изменён",
               }));
-          } else if (p && part === "release" && ["GET", "POST"].includes(m))
+          } else if (p && part === "vps" && m === "GET")
+            result = await vps(store, p, h);
+          else if (p && part === "release" && ["GET", "POST"].includes(m))
             result = await release(store, h, p, m === "POST" ? body : null);
           else if (route === "/keys") {
             u.keys ??= [];

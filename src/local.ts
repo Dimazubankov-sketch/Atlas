@@ -1,4 +1,3 @@
-
 import {
   mapViewPatchSchema,
   fileLanguage,
@@ -26,138 +25,163 @@ type State = {
   events: Record<string, TaskEventDto[]>;
   views: Record<string, MapViewDto>;
 };
-export function local(method: string, path: string, body: unknown, state?:State, snapshot=__ATLAS_SNAPSHOT__){
-const ownerProject=state?.projects.find(p=>p.id===path.split('/')[2])
-const repo = ownerProject?{fullName:ownerProject.source?.fullName||ownerProject.name,htmlUrl:"",branch:"main",commit:ownerProject.source?.headSha||null}:{
-  fullName: "Dimazubankov-sketch/Atlas",
-  htmlUrl: "https://github.com/Dimazubankov-sketch/Atlas",
-  branch: "main",
-  commit: null,
-};
-const { tree, texts, model } = snapshot;
-const files = tree.map(({ path, kind }, i) => ({
-  path,
-  kind,
-  id: uid(i + 10),
-  size: kind === "file" ? new TextEncoder().encode(texts[path]).length : null,
-  language: fileLanguage(path),
-}));
-const fileNode = (path?: string) => {
-  const f = files.find((f) => f.path === path);
-  return f ? nodeId("file", f.id) : null;
-};
-const docs = Object.keys(texts).filter(p=>/\.md$/i.test(p)).map(path=>({path,title:path,fileNode:fileNode(path),about:[],headings:[]}))
-function initial(now: string): State {
-  const fileCount = Object.keys(texts).length;
-  return {
-    user: {
-      id: uid(3),
-      username: "atlas",
-      displayName: "разработчик",
-      createdAt: now,
-      bio: "",
-    },
-    projects: [
-      {
-        id: uid(1),
-        name: "Atlas",
-        description: "Карта исходного кода Atlas на момент сборки",
-        visibility: "public",
-        createdAt: now,
-        updatedAt: now,
-        source: {
-          ...repo,
-          id: uid(2),
-          kind: "github",
-          repoId: 1510757884,
-          description: "Снимок сборки",
-          private: false,
-          defaultBranch: "main",
-          headSha: null,
-          languages: {
-            TypeScript: files.reduce((a, f) => a + (f.size || 0), 0),
-          },
-          topics: [],
-          license: null,
-          pushedAt: null,
-          sizeKb: 0,
-          status: "ready",
-          error: null,
-          fileCount,
-          dirCount: files.length - fileCount,
-          truncated: false,
-          lastSyncedAt: null,
-          updatedAt: now,
-        },
-      },
-    ],
-    tasks: [],
-    events: {},
-    views: {},
-  };
-}
-
-function graph(p: ProjectDto, architecture: boolean) {
-  const nodes: MapNodeTuple[] = [
-      [
-        nodeId("project", p.id),
-        -1,
-        "project",
-        p.name,
-        { description: p.description },
-      ],
-    ],
-    edges: MapEdgeTuple[] = [];
-  const sources = [];
-  if (p.source) {
-    const source = nodeId("source", p.source.id);
-    nodes.push([source, 0, "source", repo.fullName, { state: "ok" }]);
-    sources.push({ ...repo, node: source, status: "ready", truncated: false });
-    const index = new Map<string, number>();
-    if (architecture) {
-      for (const n of model.nodes)
-        index.set(
-          n.id,
-          nodes.push([
-            archNodeId(n.id),
-            index.get(n.parent || "") ?? 1,
-            n.kind,
-            n.name,
-            { path: n.path, files: n.files, description: n.why },
-          ]) - 1,
-        );
-      for (const e of model.edges)
-        edges.push([
-          index.get(e.from)!,
-          index.get(e.to)!,
-          e.kind,
-          { w: e.weight, rollup: e.rollup },
-        ]);
-    } else
-      for (const f of files) {
-        const parts = f.path.split("/"),
-          name = parts.pop()!;
-        index.set(
-          f.path,
-          nodes.push([
-            nodeId(f.kind, f.id),
-            index.get(parts.join("/")) ?? 1,
-            f.kind,
-            name,
-            { language: f.language ?? undefined, size: f.size ?? undefined },
-          ]) - 1,
-        );
+export function local(
+  method: string,
+  path: string,
+  body: unknown,
+  state?: State,
+  snapshot = __ATLAS_SNAPSHOT__,
+) {
+  const ownerProject = state?.projects.find((p) => p.id === path.split("/")[2]);
+  const repo = ownerProject
+    ? {
+        fullName: ownerProject.source?.fullName || ownerProject.name,
+        htmlUrl: "",
+        branch: "main",
+        commit: ownerProject.source?.headSha || null,
       }
-  }
-  return {
-    project: { id: p.id, name: p.name },
-    sources,
-    layer: architecture ? "architecture" : "files",
-    nodes,
-    edges,
+    : {
+        fullName: "Dimazubankov-sketch/Atlas",
+        htmlUrl: "https://github.com/Dimazubankov-sketch/Atlas",
+        branch: "main",
+        commit: null,
+      };
+  const { tree, texts, model } = snapshot;
+  const files = tree.map(({ path, kind }, i) => ({
+    path,
+    kind,
+    id: uid(i + 10),
+    size: kind === "file" ? new TextEncoder().encode(texts[path]).length : null,
+    language: fileLanguage(path),
+  }));
+  const fileNode = (path?: string) => {
+    const f = files.find((f) => f.path === path);
+    return f ? nodeId("file", f.id) : null;
   };
-}
+  const docs = Object.keys(texts)
+    .filter((p) => /\.md$/i.test(p))
+    .map((path) => ({
+      path,
+      title: path,
+      fileNode: fileNode(path),
+      about: [],
+      headings: [],
+    }));
+  function initial(now: string): State {
+    const fileCount = Object.keys(texts).length;
+    return {
+      user: {
+        id: uid(3),
+        username: "atlas",
+        displayName: "разработчик",
+        createdAt: now,
+        bio: "",
+      },
+      projects: [
+        {
+          id: uid(1),
+          name: "Atlas",
+          description: "Карта исходного кода Atlas на момент сборки",
+          visibility: "public",
+          createdAt: now,
+          updatedAt: now,
+          source: {
+            ...repo,
+            id: uid(2),
+            kind: "github",
+            repoId: 1510757884,
+            description: "Снимок сборки",
+            private: false,
+            defaultBranch: "main",
+            headSha: null,
+            languages: {
+              TypeScript: files.reduce((a, f) => a + (f.size || 0), 0),
+            },
+            topics: [],
+            license: null,
+            pushedAt: null,
+            sizeKb: 0,
+            status: "ready",
+            error: null,
+            fileCount,
+            dirCount: files.length - fileCount,
+            truncated: false,
+            lastSyncedAt: null,
+            updatedAt: now,
+          },
+        },
+      ],
+      tasks: [],
+      events: {},
+      views: {},
+    };
+  }
 
+  function graph(p: ProjectDto, architecture: boolean) {
+    const nodes: MapNodeTuple[] = [
+        [
+          nodeId("project", p.id),
+          -1,
+          "project",
+          p.name,
+          { description: p.description },
+        ],
+      ],
+      edges: MapEdgeTuple[] = [];
+    const sources = [];
+    if (p.source) {
+      const source = nodeId("source", p.source.id);
+      nodes.push([source, 0, "source", repo.fullName, { state: "ok" }]);
+      sources.push({
+        ...repo,
+        node: source,
+        status: "ready",
+        truncated: false,
+      });
+      const index = new Map<string, number>();
+      if (architecture) {
+        for (const n of model.nodes)
+          index.set(
+            n.id,
+            nodes.push([
+              archNodeId(n.id),
+              index.get(n.parent || "") ?? 1,
+              n.kind,
+              n.name,
+              { path: n.path, files: n.files, description: n.why },
+            ]) - 1,
+          );
+        for (const e of model.edges)
+          edges.push([
+            index.get(e.from)!,
+            index.get(e.to)!,
+            e.kind,
+            { w: e.weight, rollup: e.rollup },
+          ]);
+      } else
+        for (const f of files) {
+          const parts = f.path.split("/"),
+            name = parts.pop()!;
+          index.set(
+            f.path,
+            nodes.push([
+              nodeId(f.kind, f.id),
+              index.get(parts.join("/")) ?? 1,
+              f.kind,
+              name,
+              { language: f.language ?? undefined, size: f.size ?? undefined },
+            ]) - 1,
+          );
+        }
+    }
+    return {
+      project: { id: p.id, name: p.name },
+      sources,
+      layer: architecture ? "architecture" : "files",
+      nodes,
+      edges,
+    };
+  }
 
   const now = new Date().toISOString(),
     u = new URL(path, "https://atlas.local"),
@@ -165,9 +189,13 @@ function graph(p: ProjectDto, architecture: boolean) {
   const [, group, id, part, item, op] = u.pathname.split("/");
   const data: State =
     state ?? JSON.parse(localStorage.getItem(key) || "null") ?? initial(now);
-  const b = (part==="map"&&item==="view"?mapViewPatchSchema.parse(body):(body ?? {})) as Record<string, any>;
+  const b = (
+    part === "map" && item === "view"
+      ? mapViewPatchSchema.parse(body)
+      : (body ?? {})
+  ) as Record<string, any>;
   function save<T>(value: T) {
-    if(!state) localStorage.setItem(key, JSON.stringify(data));
+    if (!state) localStorage.setItem(key, JSON.stringify(data));
     return value;
   }
   if (group === "me") {
@@ -312,7 +340,7 @@ function graph(p: ProjectDto, architecture: boolean) {
             delete n.y;
           }
         for (const k in b.nodes) {
-          if(k in Object.prototype) continue;
+          if (k in Object.prototype) continue;
           const patch = b.nodes[k];
           if (!patch) {
             delete view.nodes[k];
@@ -320,7 +348,8 @@ function graph(p: ProjectDto, architecture: boolean) {
           }
           const node = (view.nodes[k] ??= {}) as Record<string, unknown>;
           for (const field in patch)
-            if(field in Object.prototype) continue; else             if (patch[field] == null) delete node[field];
+            if (field in Object.prototype) continue;
+            else if (patch[field] == null) delete node[field];
             else node[field] = patch[field];
         }
         return save({ view });

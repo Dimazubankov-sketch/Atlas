@@ -94,7 +94,7 @@ export function ProjectsPage() {
       <div className="mb-6 flex flex-wrap items-end justify-between gap-4">
         <div>
           <h1 className="text-2xl font-bold md:text-[28px]">Мои проекты</h1>
-          <p className="mt-1 text-muted">Проекты в AtlasHub. Их видите только вы.</p>
+          <p className="mt-1 text-muted">Здесь собраны ваши открытые и приватные репозитории.</p>
         </div>
         <Link to="/projects/new" className="inline-flex h-11 items-center gap-2 rounded-control bg-brand px-5 text-[15px] font-semibold text-white shadow-[0_6px_16px_rgb(117_36_245/0.28)] hover:bg-brand-strong">
           <RiAddLine size={20} aria-hidden />
@@ -106,7 +106,7 @@ export function ProjectsPage() {
         <div className="rounded-card border border-dashed border-brand-tint bg-brand-wash px-6 py-12 text-center">
           <RiNodeTree size={36} className="mx-auto text-brand-soft" aria-hidden />
           <p className="mt-3 text-[17px] font-bold">Проектов пока нет</p>
-          <p className="mx-auto mt-1 max-w-sm text-sm text-muted">Создайте проект и подключите к нему репозиторий GitHub: Atlas покажет его настоящую структуру.</p>
+          <p className="mx-auto mt-1 max-w-sm text-sm text-muted">Создайте репозиторий и загрузите исходники в аккаунте Atlas.</p>
         </div>
       )}
       <ul className="grid gap-4 sm:grid-cols-2">
@@ -204,6 +204,7 @@ export function NewProjectPage() {
   });
   return (
     <>
+      {import.meta.env.VITE_LOCAL&&!account&&<Link className="block mb-4 font-bold text-brand" to="/access">Войти для загрузки ZIP и публикации →</Link>}
       <PageTitle title="Создать проект" subtitle={account?"Проект сохранится в аккаунте Atlas.":import.meta.env.VITE_LOCAL ? "Гостевой проект сохранится в этом браузере. Для синхронизации войди через меню." : "Следующим шагом подключите к нему репозиторий GitHub."} />
       <Card>
         <ProjectForm submit={create.mutate} pending={create.isPending} error={create.error} label="Создать проект" />
@@ -312,7 +313,7 @@ export function ProjectOverviewPage() {
         if(account)return <HistoryPanel id={id}/>;
         const s = p.source;
         if (!s) {
-          if(import.meta.env.VITE_LOCAL) return <Card title="Локальный проект" description="Импорт GitHub доступен в серверной версии. В этом проекте можно вести задачи."><Link className="font-semibold text-brand" to={`/tasks/new?project=${p.id}`}>Создать задачу</Link></Card>;
+          if(import.meta.env.VITE_LOCAL) return <Card title="Гостевой проект" description="Загрузка ZIP, история версий и публикация доступны в аккаунте. Гостевые проекты останутся на этом устройстве."><Link className="block mb-3 font-bold text-brand" to="/access">Войти или зарегистрироваться →</Link><Link className="font-semibold text-brand" to={`/tasks/new?project=${p.id}`}>Создать задачу</Link></Card>;
           return (
             <Card title="Источник кода не подключён" description="Импортируйте существующий репозиторий, чтобы увидеть структуру проекта.">
               <Link to={`/projects/${p.id}/import`} className="inline-flex h-11 items-center gap-2 rounded-control bg-brand px-5 text-[15px] font-semibold text-white hover:bg-brand-strong">
@@ -375,9 +376,9 @@ export function ProjectOverviewPage() {
             <Card title="Языки" description="По данным GitHub, в байтах кода.">
               <Languages languages={s.languages} />
             </Card>
-            <Card title="Карта проекта" description="Интерактивная карта появится на этапе 3. Для неё уже сохранены устойчивые идентификаторы проекта, репозитория и каждого файла.">
-              <Link to={`/projects/${p.id}/files`} className="text-[15px] font-semibold text-brand hover:underline">
-                Открыть структуру файлов →
+            <Card title="Карта проекта" description="Посмотрите модули, связи и структуру файлов.">
+              <Link to={`/projects/${p.id}/map`} className="text-[15px] font-semibold text-brand hover:underline">
+                Открыть карту →
               </Link>
             </Card>
           </div>

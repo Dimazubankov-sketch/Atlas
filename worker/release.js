@@ -132,3 +132,22 @@ export async function serve(req, store) {
     },
   });
 }
+
+// Only the selected build is exported. No history, credentials or source archives.
+export async function vps(store, p, h) {
+  if (!h.domain || !h.live) fail("Нужны адрес и активная версия");
+  const files = await (
+    await store.get("releases/" + p.id + "/" + h.live)
+  ).json();
+  const out = Object.create(null);
+  for (const [name, value] of Object.entries(files))
+    out["site/" + name] = value;
+  out.Caddyfile = btoa(
+    h.domain +
+      " {\n  root * /srv\n  encode zstd gzip\n  file_server\n  header X-Content-Type-Options nosniff\n}\n",
+  );
+  out["compose.yaml"] = btoa(
+    'services:\n  web:\n    image: caddy:2-alpine\n    restart: unless-stopped\n    ports:\n      - "80:80"\n      - "443:443"\n    volumes:\n      - ./site:/srv:ro\n      - ./Caddyfile:/etc/caddy/Caddyfile:ro\n      - certificates:/data\nvolumes:\n  certificates:\n',
+  );
+  return out;
+}
