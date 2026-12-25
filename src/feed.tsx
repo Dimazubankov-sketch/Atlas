@@ -17,8 +17,8 @@ const featured=[
 export function Feed({user,saved=false}:{user:UserDto,saved?:boolean}){
  const {handle}=useParams()
  const feed=useQuery<{following:boolean,ready:boolean,live:boolean,id:string,title:string,author:string,about:string,active:boolean,count:number,name:string,bio:string}[]>({queryKey:['feed'],queryFn:()=>cloud('/feed'),enabled:!!import.meta.env.VITE_LOCAL&&!import.meta.env.DEV,staleTime:0})
- const posts=(feed.data||[]).filter(p=>handle?p.author===handle:mode!=="Подписки"||p.following)
  const [mode,choose]=useState("Рекомендации")
+ const posts=(feed.data||[]).filter(p=>handle?p.author===handle:mode!=="Подписки"||p.following)
  const [search,setSearch]=useState('')
  const key='atlas.saved.'+user.id
  const [marks,setMarks]=useState<string[]>(()=>JSON.parse(localStorage.getItem(key)||'[]'))
