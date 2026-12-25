@@ -1,3 +1,5 @@
+import {rpc} from './mcp.js'
+const digest=async s=>Array.from(new Uint8Array(await crypto.subtle.digest('SHA-256',new TextEncoder().encode(s))),n=>n.toString(16).padStart(2,'0')).join('')
 import {repoAction,search,exportGit} from './git.js'
 import {local} from '../src/local.ts'
 const uuid=()=>crypto.randomUUID(), encode=s=>new TextEncoder().encode(s)
@@ -18,6 +20,20 @@ export default {async fetch(req,env){
  }
  const store=env.BUCKET,route=path.slice('/workspace-api'.length)
  if(!store)deny('Хранилище недоступно',503)
+ if(route==='/mcp'){
+ if(m!=='POST')deny('POST only',405)
+ if(req.headers.has('Origin')&&req.headers.get('Origin')!==url.origin)deny()
+ const token=await digest(req.headers.get('Authorization')||'')
+ const state=await (await store.get('workspace-v1.json'))?.json()
+ const member=state?.members.find(u=>u.keys?.some(k=>k.hash===token))
+ const key=member?.keys.find(k=>k.hash===token)
+ if(!key||!member.projects.some(p=>p.id===key.project))deny('Unauthorized',401)
+ const revision=member.repos?.[key.project]?.refs.main
+ if(!revision)deny('Нет коммитов',404)
+ const {snapshot}=await (await store.get('repos/'+key.project+'/'+revision)).json()
+ const data=rpc(await req.json(),snapshot,revision)
+ return data?Response.json(data,{headers:{'cache-control':'no-store'}}):new Response(null,{status:202})
+ }
  if(m!=='GET'&&(req.headers.get('Origin')!==url.origin||!req.headers.get('Content-Type')?.includes('application/json')))deny()
  const body=m==='GET'?{}:await req.json()
  const session=req.headers.get('cookie')?.match(/(?:^|; *)atlas_session=([a-f0-9-]{36})/)?.[1]
@@ -61,8 +77,20 @@ export default {async fetch(req,env){
  const p=u.projects.find(x=>x.id===id),part=route.split('/')[3]
  const h=p?((u.repos??={})[id]??={refs:{},log:[],prs:[],releases:[]}):null
  const read=async sha=>{if(!h?.log.some(x=>x.sha===sha))deny();return (await store.get('repos/'+id+'/'+sha)).json()}
- if(p&&part==='git-stream'&&m==='GET')return exportGit(store,id,h)
- if(p&&part==='history'){
+ if(route==='/keys'){
+ u.keys??=[]
+ if(m==='GET')result=u.keys.map(({hash,...k})=>k)
+ else if(m==='DELETE'){u.keys=u.keys.filter(k=>k.id!==body.id);result={ok:true}}
+ else if(m==='POST'&&u.keys.length<20&&u.projects.some(p=>p.id===body.project)){
+ const token=uuid()+uuid()
+ u.keys.push({id:uuid(),project:body.project,hash:await digest('Bearer '+token),created:Date.now()})
+ result={token}
+ }else deny()
+ }else if(p&&part==='context'){
+ const revision=h.refs.main
+ result={revision,snapshot:(await read(revision)).snapshot}
+ }else if(p&&part==='git-stream'&&m==='GET')return exportGit(store,id,h)
+ else if(p&&part==='history'){
  if(m==='GET')result=h
  else if(m==='POST')result=await repoAction(store,u,p,h,body)
  else deny()

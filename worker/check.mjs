@@ -56,3 +56,17 @@ try{
  assert.equal(execFileSync('git',['rev-parse','main'],{cwd}).toString().trim(),merge.refs.main)
  console.log('OK: Git fast-import and commit identity')
 }finally{rmSync(cwd,{recursive:true})}
+const {token}=await a('/keys',{project:p.id})
+const call=()=>app.fetch(new Request('https://example.org/workspace-api/mcp',{method:'POST',headers:{Authorization:'Bearer '+token},body:JSON.stringify({jsonrpc:'2.0',id:1,method:'tools/call',params:{name:'search_code',arguments:{query:'chat'}}})}),env)
+assert.match(JSON.stringify(await (await call()).json()),/chat.ts/)
+await a('/keys',{id:(await a('/keys'))[0].id},200,'DELETE')
+assert.equal((await call()).status,401)
+const context=await a(path+'/context')
+import {writeFileSync} from 'node:fs'
+const dir=mkdtempSync(tmpdir()+'/atlas-mcp-')
+try{
+ writeFileSync(dir+'/context.json',JSON.stringify(context))
+ const input=JSON.stringify({jsonrpc:'2.0',id:1,method:'tools/call',params:{name:'read_file',arguments:{path:'src/chat.ts'}}})+'\n'
+ assert.match(execFileSync('node',['dist/atlas-mcp.mjs',dir+'/context.json'],{input}).toString(),/sendMessage/)
+ console.log('OK: local MCP, remote MCP and revocation')
+}finally{rmSync(dir,{recursive:true})}

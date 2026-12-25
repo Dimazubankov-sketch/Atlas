@@ -1,3 +1,4 @@
+import {Connect} from "./connect";
 import {connect} from "./cloud";import {Access} from "./access";
 import {
   QueryClient,
@@ -90,7 +91,7 @@ function Screens() {
         <Route path="projects/:id/code/:file" element={<CodePage />} />
         <Route path="projects/:id/docs" element={<DocsPage />} />
         <Route path="code" element={<CodeIndexPage />} />
-        <Route path="agents" element={<AgentsPage />} />
+        <Route path="agents" element={import.meta.env.VITE_LOCAL?<Connect/>:<AgentsPage />} />
         <Route path="tasks" element={<TasksPage />} />
         <Route path="tasks/new" element={<TaskNewPage />} />
         <Route path="tasks/:task" element={<TaskPage />} />

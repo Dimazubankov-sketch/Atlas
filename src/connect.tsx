@@ -1,0 +1,36 @@
+import {useState} from 'react'
+import {useQuery} from '@tanstack/react-query'
+import {cloud,account} from './cloud'
+import {Button,Card,Alert} from './ui'
+import {Link} from 'react-router-dom'
+import {zipSync,strToU8} from 'fflate'
+export function Connect(){
+ const [id,select]=useState(''),[token,show]=useState(''),[err,fail]=useState(''),[hits,set]=useState<string[]>([])
+ const projects=useQuery({queryKey:['projects'],queryFn:async()=>(await cloud('/projects')).projects,enabled:!!account})
+ const keys=useQuery({queryKey:['keys'],queryFn:()=>cloud('/keys'),enabled:!!account})
+ const ready=(projects.data||[]).filter((p:any)=>p.source)
+ const project=id||ready[0]?.id
+ if(!account)return <Link className="font-bold text-brand" to="/access">Войти для подключения ИИ →</Link>
+ if(!project)return <Link className="font-bold text-brand" to="/projects">Загрузи первый коммит в проект →</Link>
+ async function run(f:()=>Promise<void>){try{fail('');await f()}catch(e){fail(String(e))}}
+ return <div className="grid gap-4"><h1 className="font-bold text-2xl">ИИ-агенты</h1>
+ <select className="border border-line rounded-xl p-3" aria-label="Проект" value={project} onChange={e=>{select(e.target.value);show('');set([])}}>{ready.map((p:any)=><option key={p.id} value={p.id}>{p.name}</option>)}</select>
+ {err&&<Alert>{err}</Alert>}
+ <Card title="Проверить поиск" description="До 10 файлов из main. Ищи по пути, названию функции или слову.">
+ <form className="flex gap-2" onSubmit={e=>{e.preventDefault();const q=String(new FormData(e.currentTarget).get('term'));run(async()=>{const found=await cloud('/projects/'+project+'/search?q='+encodeURIComponent(q));set(found.length?found.map((v:any)=>v.path+' · '+v.line):['Совпадений нет'])})}}><input className="min-w-0 flex-1 border border-line px-3 rounded-xl" name="term" required placeholder="chat, sendMessage…"/><Button>Найти</Button></form>
+ {hits.map(x=><p className="mt-2 break-all text-sm" key={x}>{x}</p>)}</Card>
+ <Card title="Локальный MCP" description="Снимок main и сервер для локального агента. Архив содержит исходники. После изменений скачай новый снимок.">
+ <Button onClick={()=>run(async()=>{
+ const s=await cloud('/projects/'+project+'/context')
+ const code=await (await fetch('/atlas-mcp.mjs')).text()
+ const bytes=zipSync({'atlas-mcp.mjs':strToU8(code),'context.json':strToU8(JSON.stringify(s))})
+ const a=document.createElement('a');a.href=URL.createObjectURL(new Blob([new Uint8Array(bytes)]));a.download='atlas-mcp.zip';a.click();setTimeout(()=>URL.revokeObjectURL(a.href),30000)
+ })}>Скачать MCP для Node.js</Button>
+ <p className="text-sm mt-3">Распакуй архив. В клиенте MCP выбери stdio, команду node и два аргумента с полными путями к atlas-mcp.mjs и context.json. Нужен Node.js 20+.</p></Card>
+ <Card title="Удалённый MCP" description="Только чтение main. Для HTTP-клиента нужен доступ к самому тестовому сайту.">
+ <code className="break-all text-sm">{location.origin}/workspace-api/mcp</code>
+ <div className="my-3"><Button onClick={()=>run(async()=>{show((await cloud('/keys',{project})).token);keys.refetch()})}>Создать ключ</Button></div>
+ {token&&<p className="break-all p-3 bg-brand-wash rounded-xl">Скопируй сейчас. Заголовок Authorization: Bearer {token}</p>}
+ {keys.data?.filter((k:any)=>k.project===project).map((k:any)=><p className="mt-3" key={k.id}>{new Date(k.created).toLocaleString('ru')} <button className="text-danger" onClick={()=>run(async()=>{await cloud('/keys',{id:k.id},'DELETE');show('');keys.refetch()})}>Отозвать</button></p>)}</Card>
+ </div>
+}
