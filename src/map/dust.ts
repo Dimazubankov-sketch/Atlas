@@ -1,5 +1,6 @@
 import { colors, inks } from "./space-model";
 export type Camera = {
+  pivot: Float32Array;
   w: number;
   h: number;
   dpr: number;
@@ -37,10 +38,10 @@ export function cloudLayer(canvas: HTMLCanvasElement, points: Float32Array) {
     `
  in vec3 a;in vec3 b;in vec3 attr;
  uniform vec4 rot;uniform vec4 box;uniform vec4 mode;
- uniform vec3 tint[8]; uniform vec2 light;
+ uniform vec3 pivot;uniform vec3 tint[8]; uniform vec2 light;
  out vec4 color;
  void main(){
- vec3 p=mix(a,b,mode.y);
+ vec3 p=mix(a,b,mode.y)-pivot;
  float x=rot.x*p.x+rot.y*p.z;
  float z=rot.x*p.z-rot.y*p.x;
  float y=rot.z*p.y-rot.w*z;
@@ -82,6 +83,7 @@ export function cloudLayer(canvas: HTMLCanvasElement, points: Float32Array) {
     rot = uniform("rot"),
     mode = uniform("mode"),
     light = uniform("light"),
+    pivot = uniform("pivot"),
     tint = uniform("tint[0]");
   gl.enable(gl.BLEND);
   let dark: boolean | undefined;
@@ -104,6 +106,7 @@ export function cloudLayer(canvas: HTMLCanvasElement, points: Float32Array) {
           gl.ONE_MINUS_SRC_ALPHA,
         );
       }
+      gl.uniform3fv(pivot, c.pivot);
       gl.uniform4f(box, c.w, c.h, c.cx, c.cy);
       gl.uniform4f(rot, c.ca, c.sa, c.cb, c.sb);
       gl.uniform4f(mode, c.r, c.brain, c.dpr * (c.dark ? 1.36 : 1.1), c.amount);

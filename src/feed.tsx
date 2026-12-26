@@ -64,7 +64,7 @@ export function Feed({
   );
   const feed = useQuery<
     {
-      avatar?:string;
+      avatar?: string;
       following: boolean;
       note?: string;
       cc0?: boolean;
@@ -96,8 +96,10 @@ export function Feed({
   const [marks, setMarks] = useState<string[]>(() =>
     JSON.parse(localStorage.getItem(key) || "[]"),
   );
-  const starKey="atlas.stars."+user.id;
-  const [stars,setStars]=useState<string[]>(()=>JSON.parse(localStorage.getItem(starKey)||"[]"));
+  const starKey = "atlas.stars." + user.id;
+  const [stars, setStars] = useState<string[]>(() =>
+    JSON.parse(localStorage.getItem(starKey) || "[]"),
+  );
   const projects = useQuery({
     queryKey: ["projects"],
     queryFn: () =>
@@ -243,17 +245,33 @@ export function Feed({
           const active =
             post && account ? post.note !== undefined : marks.includes(p.id);
           const external = p.url.startsWith("https:");
-          const localAuthor=!post && !external && p.author===user.username
-          const profile=post?"#/author/"+encodeURIComponent(p.author):localAuthor?"#/profile":"https://github.com/"+encodeURIComponent(p.author)
-          const star=post?post.active:stars.includes(p.id)
+          const localAuthor = !post && !external && p.author === user.username;
+          const profile = post
+            ? "#/author/" + encodeURIComponent(p.author)
+            : localAuthor
+              ? "#/profile"
+              : "https://github.com/" + encodeURIComponent(p.author);
+          const star = post ? post.active : stars.includes(p.id);
           return (
             <article
               key={p.id}
               className="relative flex flex-col min-w-0 border border-line rounded-card p-5 shadow-card"
             >
               <div className="flex items-center gap-3">
-                <a className="shrink-0 size-11 rounded-full overflow-hidden grid place-items-center bg-brand-wash text-brand font-extrabold text-xl" href={profile} aria-label={"Профиль @"+p.author}>
-                 {post?.avatar?<img className="size-full object-cover" alt="" src={post.avatar}/>: (post?.name||p.author).slice(0,1).toUpperCase()}
+                <a
+                  className="shrink-0 size-11 rounded-full overflow-hidden grid place-items-center bg-brand-wash text-brand font-extrabold text-xl"
+                  href={profile}
+                  aria-label={"Профиль @" + p.author}
+                >
+                  {post?.avatar ? (
+                    <img
+                      className="size-full object-cover"
+                      alt=""
+                      src={post.avatar}
+                    />
+                  ) : (
+                    (post?.name || p.author).slice(0, 1).toUpperCase()
+                  )}
                 </a>
                 <div className="flex-1 min-w-0">
                   <h2 className="text-lg font-extrabold truncate">
@@ -273,7 +291,12 @@ export function Feed({
                       @{p.author}
                     </Link>
                   ) : (
-                    <a href={profile} className="text-sm text-muted truncate block">@{p.author}</a>
+                    <a
+                      href={profile}
+                      className="text-sm text-muted truncate block"
+                    >
+                      @{p.author}
+                    </a>
                   )}
                 </div>
                 <button
@@ -351,29 +374,70 @@ export function Feed({
                 </form>
               )}
               <footer className="flex items-center mt-5 flex-wrap gap-2 text-sm">
-                {!post&&<span className="text-muted text-xs">{p.tag}</span>}
-                <button className="glass star-btn gap-1 h-10 px-3" disabled={pending}
-                  aria-label={star?"Убрать звезду":"Поставить звезду"} aria-pressed={star}
-                  title={post?"Звезда проекта":"Звезда на этом устройстве"}
-                  onClick={async()=>{
-                    if(!post){
-                      const next=star?stars.filter(x=>x!==p.id):[...stars,p.id]
-                      localStorage.setItem(starKey,JSON.stringify(next));setStars(next);return
+                {!post && <span className="text-muted text-xs">{p.tag}</span>}
+                <button
+                  className="glass star-btn gap-1 h-10 px-3"
+                  disabled={pending}
+                  aria-label={star ? "Убрать звезду" : "Поставить звезду"}
+                  aria-pressed={star}
+                  title={post ? "Звезда проекта" : "Звезда на этом устройстве"}
+                  onClick={async () => {
+                    if (!post) {
+                      const next = star
+                        ? stars.filter((x) => x !== p.id)
+                        : [...stars, p.id];
+                      localStorage.setItem(starKey, JSON.stringify(next));
+                      setStars(next);
+                      return;
                     }
-                    if(!account){location.hash="/access";return}
-                    setPending(true)
-                    await qc.cancelQueries({queryKey:["feed"]})
-                    const previous=feed.data
-                    qc.setQueryData(["feed"],previous?.map(x=>x.id===p.id?{...x,active:!star,count:x.count+(star?-1:1)}:x))
-                    try{
-                     qc.setQueryData(["feed"],await cloud("/like",{id:p.id,active:!star}))
-                     qc.invalidateQueries({queryKey:["author",p.author]})
-                    }catch{qc.setQueryData(["feed"],previous);say("Не удалось изменить звезду")}finally{setPending(false)}
-                  }}>
-                  {star?<RiStarFill color="#ffbf39" size={20}/>:<RiStarLine size={20}/>}
-                  {post?.count??(star?1:0)}
+                    if (!account) {
+                      location.hash = "/access";
+                      return;
+                    }
+                    setPending(true);
+                    await qc.cancelQueries({ queryKey: ["feed"] });
+                    const previous = feed.data;
+                    qc.setQueryData(
+                      ["feed"],
+                      previous?.map((x) =>
+                        x.id === p.id
+                          ? {
+                              ...x,
+                              active: !star,
+                              count: x.count + (star ? -1 : 1),
+                            }
+                          : x,
+                      ),
+                    );
+                    try {
+                      qc.setQueryData(
+                        ["feed"],
+                        await cloud("/like", { id: p.id, active: !star }),
+                      );
+                      qc.invalidateQueries({ queryKey: ["author", p.author] });
+                    } catch {
+                      qc.setQueryData(["feed"], previous);
+                      say("Не удалось изменить звезду");
+                    } finally {
+                      setPending(false);
+                    }
+                  }}
+                >
+                  {star ? (
+                    <RiStarFill color="#ffbf39" size={20} />
+                  ) : (
+                    <RiStarLine size={20} />
+                  )}
+                  {post?.count ?? (star ? 1 : 0)}
                 </button>
-                {active&&editing!==p.id&&!memo&&<button className="text-xs text-brand" onClick={()=>edit(p.id)}>Заметка</button>}
+                {active && editing !== p.id && !memo && (
+                  <button
+                    className="text-xs text-brand"
+                    onClick={() => edit(p.id)}
+                  >
+                    Заметка
+                  </button>
+                )}
                 {post?.live && (
                   <a
                     target="_blank"

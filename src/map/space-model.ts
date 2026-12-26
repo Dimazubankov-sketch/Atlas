@@ -1,5 +1,5 @@
 import type { MapModel } from "./model";
-export const presets = ["Вселенная", "Мозг", "Сеть", "План"] as const;
+export const presets = ["Вселенная", "Мозг", "Сеть", "ДНК"] as const;
 export type Preset = (typeof presets)[number];
 export type Point = [number, number, number];
 export const colors = [
@@ -130,6 +130,7 @@ export function spaceModel(m: MapModel, count: number) {
     new Float32Array(n * 3),
     new Float32Array(n * 3),
     new Float32Array(n * 3),
+    new Float32Array(n * 3),
   ] as const;
   const top = new Int32Array(n),
     groups = new Uint8Array(n),
@@ -183,6 +184,21 @@ export function spaceModel(m: MapModel, count: number) {
       for (let d = 0; d < 3; d++)
         b[d] = b[d]! * 0.25 + j[d]! * 0.75 + normal(r) * 0.074;
     }
+    // Two outer strands with smaller beads between them, along the X axis.
+    const lanes = n >= 56 ? 4 : n >= 12 ? 2 : 1,
+      cols = Math.ceil(n / lanes);
+    const u = Math.floor(i / lanes) / Math.max(1, cols - 1),
+      theta = 6.8 * u + 0.28;
+    const rail =
+      lanes === 1 ? (i % 2 ? 1 : -1) : (2 * (i % lanes)) / (lanes - 1) - 1;
+    poses[3].set(
+      [
+        cols === 1 ? 0 : 1.85 * (u - 0.5),
+        0.34 * rail * Math.cos(theta),
+        0.34 * rail * Math.sin(theta),
+      ],
+      i * 3,
+    );
     poses[0].set(a, i * 3);
     poses[1].set(b, i * 3);
     brainColor[i] = hue(b);

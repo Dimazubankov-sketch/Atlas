@@ -1,8 +1,14 @@
 import type { MapModel } from "./model";
 import { spaceModel, colors, inks } from "./space-model";
 import { cloudLayer, type Camera } from "./dust";
+import { PALETTE } from "./style";
+import { unproject, spring, stretched } from "./motion";
+import type { Point } from "./space-model";
+import type { MapEngine } from "./engine";
+import type { MapViewDto, MapViewPatch } from "@atlas/shared";
 export const initial = {
-  preset: 0,
+  preset: 2,
+  twist: true,
   glow: 75,
   size: 4.2,
   lines: 48,
@@ -20,6 +26,9 @@ export function orbit(
   field: HTMLCanvasElement,
   canvas: HTMLCanvasElement,
   opts: () => Options,
+  engine: MapEngine,
+  view: MapViewDto,
+  save: (patch: MapViewPatch) => void,
   select: (i: number) => void,
 ) {
   const ctx = canvas.getContext("2d")!,
@@ -28,6 +37,7 @@ export function orbit(
     m,
     innerWidth < 700 ? 34000 : 60000,
   );
+  let cloudVisible=false;
   let gpu: ReturnType<typeof cloudLayer> = null;
   try {
     gpu = cloudLayer(field, dust);
@@ -60,6 +70,71 @@ export function orbit(
     net = +(previous === 2),
     moving = false,
     dirty = true;
+  const keys = ["galaxy", "brain", "network", "dna"] as const;
+  const offsets = keys.map((k) => {
+    const data = new Float32Array(n * 3);
+    m.id.forEach((id, i) => {
+      const v = view.nodes[id]?.[k];
+      if (v) data.set(v, i * 3);
+    });
+    return data;
+  });
+  const pivot = new Float32Array(3),
+    xyz = new Float32Array(n * 3);
+  let phase = 0,
+    dna = +(previous === 3),
+    blend = 1,
+    scale = 1,
+    drag = -1,
+    timer = 0,
+    dragMode = 0;
+  let saved: Point = [0, 0, 0],
+    delta: Point = [0, 0, 0],
+    link: Point = [0, 0, 0];
+  const springs = new Map<
+    number,
+    { time: number; start: Point; diff: Point; mode: number }
+  >();
+  function restore(i: number) {
+    const k = opts().preset;
+    springs.delete(i);
+    offsets[k]!.fill(0, i * 3, i * 3 + 3);
+    save({ nodes: { [m.id[i]!]: { [keys[k]!]: null } } });
+    invalidate();
+  }
+  function restoreAll() {
+    springs.clear();
+    offsets.forEach((a) => a.fill(0));
+    save({ resetPositions: true });
+  }
+  function release(cancel = false) {
+    clearTimeout(timer);
+    if (drag < 0) return;
+    const i = drag,
+      arr = offsets[dragMode]!;
+    if (cancel || stretched(delta, link)||Math.hypot(...arr.slice(i*3,i*3+3))>.64) {
+      if (reduced() || cancel) arr.set(saved, i * 3);
+      else
+        springs.set(i, {
+          time: performance.now(),
+          start: saved,
+          diff: delta,
+          mode: dragMode,
+        });
+    } else
+      save({
+        nodes: {
+          [m.id[i]!]: {
+            [keys[dragMode]!]: Array.from(arr.slice(i * 3, i * 3 + 3)),
+          },
+        },
+      });
+    if(i===selected)blend=0;
+    drag = -1;
+    hover = -1;
+    canvas.style.cursor = "grab";
+    invalidate();
+  }
   const reduced = () =>
     document.documentElement.dataset.lowMotion === "true" ||
     matchMedia("(prefers-reduced-motion: reduce)").matches;
@@ -122,18 +197,20 @@ export function orbit(
   for (let i = 1; i < n; i++)
     while (parent[i]! >= 0 && m.kind[parent[i]!] === "group")
       parent[i] = parent[parent[i]!]!;
+  let pinned = order.filter((i) => engine.labelPref[i] === 2);
   const links = m.links.filter((l) => !l.rollup);
   const nearby = new Set<number>();
   // Use a screen-space grid for dense maps. Search still indexes the full model.
   const visible = new Uint8Array(n),
     slots = new Set<number>();
   function focus(i: number) {
+    blend = 0;
     selected = i;
     select(i);
     tracking = i >= 0;
     vx = vy = 0;
     target = i < 0 ? 1 : Math.max(zoom, 1.58);
-    if (i < 0) tx = ty = 0;
+    tx = ty = 0;
     nearby.clear();
     if (i >= 0) {
       nearby.add(i);
@@ -158,18 +235,28 @@ export function orbit(
     last = now;
     dirty = false;
     if (previous !== o.preset) {
+      release(true);
       previous = o.preset;
       vx = vy = 0;
     }
     const mix = slow ? 1 : 1 - Math.exp(-dt * 5);
     brain += (+(o.preset === 1) - brain) * mix;
     net += (+(o.preset === 2) - net) * mix;
+    dna += (+(o.preset === 3) - dna) * mix;
+    for (const [i, anim] of springs) {
+      const age = (now - anim.time) / 1000,
+        a = age >= 0.85 ? 0 : spring(Math.max(0, age));
+      for (let k = 0; k < 3; k++)
+        offsets[anim.mode]![3 * i + k] = anim.start[k]! + anim.diff[k]! * a;
+      if (age >= 0.85) springs.delete(i);
+    }
     if (!pointers.size) {
+      if (o.preset === 3 && o.twist && !slow) phase += dt * o.speed * 0.09;
       yaw += vx * dt;
       pitch += vy * dt;
       vx *= Math.exp(-dt * 4.9);
       vy *= Math.exp(-dt * 4.9);
-      if (o.spin && !slow && !tracking) {
+      if (o.preset !== 3 && o.spin && !slow) {
         yaw += dt * o.speed * 0.01;
       }
     }
@@ -189,28 +276,46 @@ export function orbit(
     const palette = dark ? colors : inks;
     const t = slow ? 0 : now * 0.001,
       dt2 = slow ? 1 : 1 - Math.exp(-dt * 10);
-    const amounts = [1 - brain - net, brain, net];
-    function pos(j: number) {
-      return (
-        poses[0][j]! * amounts[0]! + poses[1][j]! * brain + poses[2][j]! * net
-      );
-    }
+    scale = r;
+    const amounts = [1 - brain - net - dna, brain, net, dna];
+    const cs = Math.cos(phase),
+      sn = Math.sin(phase);
     for (let i = 0; i < n; i++) {
-      const x = pos(i * 3),
-        y = pos(i * 3 + 1),
-        z = pos(i * 3 + 2),
+      const j = i * 3;
+      for (let d = 0; d < 3; d++) {
+        const k = j + d;
+        const v =
+          d === 0
+            ? poses[3][j]!
+            : d === 1
+              ? poses[3][j + 1]! * cs - poses[3][j + 2]! * sn
+              : poses[3][j + 1]! * sn + poses[3][j + 2]! * cs;
+        xyz[k] =
+          (poses[0][k]! + offsets[0]![k]!) * amounts[0]! +
+          (poses[1][k]! + offsets[1]![k]!) * brain +
+          (poses[2][k]! + offsets[2]![k]!) * net +
+          (v + offsets[3]![k]!) * dna;
+      }
+    }
+    // Translate the whole scene before rotation, so the chosen point stays fixed at every angle.
+    blend = slow ? 1 : Math.min(1, blend + dt * 3.8);
+    if (drag < 0)
+      for (let k = 0; k < 3; k++) {
+        const goal = tracking && selected >= 0 ? xyz[3 * selected + k]! : 0;
+        pivot[k] = pivot[k]! + (goal - pivot[k]!) * (blend === 1 ? 1 : dt2);
+      }
+    for (let i = 0; i < n; i++) {
+      const x = xyz[i * 3]! - pivot[0]!,
+        y = xyz[i * 3 + 1]! - pivot[1]!,
+        z = xyz[i * 3 + 2]! - pivot[2]!,
         a = x * ca + z * sa,
         b = z * ca - x * sa,
         c = y * cb - b * sb,
         d = y * sb + b * cb;
-      const f = (r * 3.8) / (3.8 - d);
+      const f = (r * 3.8) / Math.max(.5,3.8 - d*(1-dna));
       sx[i] = a * f;
       sy[i] = c * f;
       sz[i] = d;
-    }
-    if (tracking && selected >= 0) {
-      tx = -sx[selected]!;
-      ty = -sy[selected]! - (w < 650 ? 46 : 6);
     }
     dx += (tx - dx) * dt2;
     dy += (ty - dy) * dt2;
@@ -230,17 +335,18 @@ export function orbit(
       cb,
       sb,
       brain,
-      amount: (1 - net) * o.dust * 0.0125,
+      pivot,
+      amount: Math.max(0, 1 - net - dna) * o.dust * 0.0125,
       dark,
       time: t,
     };
-    if (gpu) gpu.draw(cam);
-    else if (cam.amount > 0) {
+    if (gpu) {if(cam.amount>.001||cloudVisible)gpu.draw(cam);cloudVisible=cam.amount>.001}
+    else if (cam.amount > 0.001) {
       ctx.globalAlpha = cam.amount * (dark ? 0.64 : 0.49);
       for (let j = 0; j < dust.length; j += w < 620 ? 18 : 27) {
-        const x = dust[j]! * (1 - brain) + dust[j + 3]! * brain,
-          y = dust[j + 1]! * (1 - brain) + dust[j + 4]! * brain,
-          z = dust[j + 2]! * (1 - brain) + dust[j + 5]! * brain;
+        const x = dust[j]! * (1 - brain) + dust[j + 3]! * brain - pivot[0]!,
+          y = dust[j + 1]! * (1 - brain) + dust[j + 4]! * brain - pivot[1]!,
+          z = dust[j + 2]! * (1 - brain) + dust[j + 5]! * brain - pivot[2]!;
         const b = z * ca - x * sa,
           f = (r * 3.8) / (3.8 - y * sb - b * cb),
           s = (dark ? 0.74 : 0.55) + dust[j + 8]!;
@@ -258,7 +364,15 @@ export function orbit(
       sy[i] = sy[i]! + cy;
     }
     const color = (i: number) =>
-      palette[brain > 0.5 ? brainColor[i]! : groups[i]! % 8]!;
+      engine.color[i]
+        ? PALETTE[engine.color[i]!][dark ? 0 : 1]
+        : dna > 0.5
+          ? (dark
+              ? ["#fa48b6", "#ae57ff", "#7165ff", "#418bff"]
+              : ["#d0278e", "#943ada", "#5244cd", "#1e65d9"])[
+              n >= 56 ? i % 4 : (i % 2) * 3
+            ]!
+          : palette[brain > 0.5 ? brainColor[i]! : groups[i]! % 8]!;
     const rad = o.size * Math.min(1.45, Math.pow(zoom, 0.24));
     visible.fill(0);
     slots.clear();
@@ -291,7 +405,10 @@ export function orbit(
         y2 = sy[j]!;
       ctx.globalAlpha = lit
         ? 0.87
-        : o.lines * 0.01 * (n > 900 ? 0.205 : dark ? 0.55 : 0.39);
+        : (1 - 0.84 * dna) *
+          o.lines *
+          0.01 *
+          (n > 900 ? 0.205 : dark ? 0.55 : 0.39);
       ctx.strokeStyle = lit ? (dark ? "#efe7ff" : "#632ad1") : color(i);
       ctx.lineWidth = lit ? 1.55 : 0.78;
       ctx.beginPath();
@@ -319,7 +436,11 @@ export function orbit(
           continue;
         const dim = selected >= 0 && !nearby.has(i),
           v = i === hover || i === selected;
-        const radius = rad * (v ? 11 : 4 + glow * 3) * (m.count[i] ? 1.29 : 1);
+        const radius =
+          engine.sizeMul[i]! *
+          rad *
+          (v ? 11 : 4 + glow * 3) *
+          (m.count[i] ? 1.29 : 1);
         ctx.globalAlpha = Math.min(
           1,
           glow *
@@ -342,7 +463,11 @@ export function orbit(
         y = sy[i]!,
         v = i === hover || i === selected;
       const radius =
-        rad * (v ? 1.32 : i === 0 ? 1.23 : 1) * (0.99 + 0.1 * sz[i]!);
+        engine.sizeMul[i]! *
+        rad *
+        (1 + dna * (.55 + clamp(sz[i]! * 1.55,-.74,.95))) *
+        (v ? 1.32 : i === 0 ? 1.23 : 1) *
+        (0.99 + 0.1 * sz[i]!);
       ctx.globalAlpha =
         selected >= 0 && !nearby.has(i) && !v
           ? 0.3
@@ -353,7 +478,7 @@ export function orbit(
       ctx.fill();
       ctx.fillStyle = "#fff";
       ctx.beginPath();
-      ctx.arc(x, y, radius * (dark ? 0.71 : 0.38), 0, Math.PI * 2);
+      ctx.arc(x, y, radius * (dark ? 0.71-.44*dna : 0.38-.26*dna), 0, Math.PI * 2);
       ctx.fill();
       if (v) {
         ctx.beginPath();
@@ -371,13 +496,21 @@ export function orbit(
       o.labels === 2
         ? Math.min(45, Math.ceil((w * h) / 19000) * Math.ceil(zoom))
         : Math.round((w < 660 ? 4 : 8) * Math.min(zoom, 2));
+
     const ids = new Set(
       o.labels
-        ? [hover, selected, ...order.slice(0, Math.min(n, limit * 12))]
+        ? [
+            hover,
+            selected,
+            ...pinned,
+            ...order.slice(0, Math.min(n, limit * 12)),
+          ]
         : [],
     );
     for (const i of ids) {
       if (i < 0 || !visible[i]) continue;
+      if(dna>.5&&o.labels===1&&zoom<1.4&&i!==selected&&i!==hover&&engine.labelPref[i]!==2)continue;
+      if (engine.labelPref[i] === 1) continue;
       if (taken.length >= limit && i !== hover && i !== selected) break;
       if (selected >= 0 && !nearby.has(i) && i !== hover) continue;
       const label =
@@ -408,11 +541,16 @@ export function orbit(
     }
     if (
       dirty ||
+      springs.size > 0 ||
+      blend < 1 ||
+      Math.abs(dna - +(o.preset === 3)) > 0.0005 ||
       Math.abs(target - zoom) > 0.001 ||
       Math.abs(tx - dx) + Math.abs(ty - dy) > 0.1 ||
       Math.abs(brain - +(o.preset === 1)) + Math.abs(net - +(o.preset === 2)) >
         0.0005 ||
-      (!slow && ((o.spin && !tracking) || Math.abs(vx) + Math.abs(vy) > 0.004))
+      (!slow &&
+        ((!pointers.size && (o.preset === 3 ? o.twist : o.spin)) ||
+          Math.abs(vx) + Math.abs(vy) > 0.004))
     )
       invalidate();
   }
@@ -439,7 +577,29 @@ export function orbit(
     canvas.setPointerCapture(e.pointerId);
     start = point(e);
     pointers.set(e.pointerId, start);
+    release(true);
     moving = pointers.size > 1;
+    const i = hit(start.x, start.y);
+    if (!moving && i >= 0 && e.button === 0 && !e.shiftKey)
+      timer = window.setTimeout(() => {
+        if (moving || pointers.size !== 1 || !pointers.has(e.pointerId)) return;
+        moving = true;
+        drag = i;
+        dragMode = opts().preset;
+        hover = i;
+        const entry = springs.get(i);
+        saved =
+          entry?.start ??
+          (Array.from(offsets[dragMode]!.slice(3 * i, 3 * i + 3)) as Point);
+        springs.delete(i);
+        delta = [0, 0, 0];
+        const anchor = parent[i]! >= 0 ? parent[i]! : (m.childList[0] ?? i);
+        link = [0, 1, 2].map(
+          (d) => xyz[3 * i + d]! - xyz[3 * anchor + d]!,
+        ) as Point;
+        canvas.style.cursor = "grabbing";
+        invalidate();
+      }, 330);
     vx = vy = 0;
     lastTime = e.timeStamp;
     hover = -1;
@@ -463,7 +623,21 @@ export function orbit(
       y = p.y - old.y;
     moving ||= Math.hypot(p.x - start.x, p.y - start.y) > 4;
     if (!moving) return;
-    tracking = false;
+    clearTimeout(timer);
+    if (drag >= 0) {
+      const units = (3.8 - sz[drag]!*(1-dna)) / (3.8 * scale);
+      delta = unproject(
+        (p.x - start.x) * units,
+        (p.y - start.y) * units,
+        yaw,
+        pitch,
+      );
+      const f = Math.min(1, 1.05 / Math.max(0.01, Math.hypot(...delta)));
+      for (let d = 0; d < 3; d++)
+        offsets[dragMode]![3 * drag + d] = saved[d]! + delta[d]! * f;
+      invalidate();
+      return;
+    }
     if (pointers.size >= 2) {
       const other = [...pointers.entries()].find(
         ([id]) => id !== e.pointerId,
@@ -488,6 +662,7 @@ export function orbit(
     invalidate();
   };
   canvas.onpointerup = canvas.onpointercancel = (e) => {
+    release(e.type !== "pointerup");
     if (e.type === "pointerup" && !moving && pointers.size === 1) {
       const p = point(e);
       focus(hit(p.x, p.y));
@@ -520,6 +695,12 @@ export function orbit(
   document.addEventListener("visibilitychange", invalidate);
   return {
     focus,
+    restore,
+    restoreAll,
+    refresh() {
+      pinned = order.filter((i) => engine.labelPref[i] === 2);
+      invalidate();
+    },
     reset,
     invalidate,
     rotate: (x: number, y: number) => {
@@ -532,6 +713,7 @@ export function orbit(
       invalidate();
     },
     dispose() {
+      clearTimeout(timer);
       cancelAnimationFrame(frame);
       resize.disconnect();
       theme.disconnect();

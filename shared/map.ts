@@ -126,6 +126,7 @@ const finite = z.number().refine(Number.isFinite);
 /** Node ids of the map: atlas:<kind>/<uuid>, and display groups atlas:group/<uuid>/<n>. */
 export const mapNodeId = z.string().regex(/^atlas:(project|source|file|arch)\/[0-9a-f-]{36}$|^atlas:group\/[0-9a-f-]{36}\/\d{1,5}$/);
 
+const shift3 = z.tuple(Array.from({length:3},()=>finite.min(-1).max(1)) as [typeof finite,typeof finite,typeof finite]).nullable();
 export const mapNodeViewSchema = z
   .object({
     /**
@@ -133,6 +134,7 @@ export const mapNodeViewSchema = z
      * radius (the project node: from the map's origin, in its own radius). Relative, so a moved folder takes its
      * contents along and a re-import that changes sizes does not scatter the arrangement.
      */
+    network: shift3, galaxy: shift3, brain: shift3, dna: shift3,
     x: finite.min(-1e4).max(1e4).nullable(),
     y: finite.min(-1e4).max(1e4).nullable(),
     color: z.enum(MAP_COLORS).nullable(),
@@ -143,6 +145,7 @@ export const mapNodeViewSchema = z
   .partial();
 export type MapNodeViewPatch = z.infer<typeof mapNodeViewSchema>;
 export interface MapNodeViewDto {
+  network?: [number,number,number]; galaxy?: [number,number,number]; brain?: [number,number,number]; dna?: [number,number,number];
   x?: number;
   y?: number;
   color?: MapColor;

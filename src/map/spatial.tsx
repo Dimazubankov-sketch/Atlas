@@ -12,15 +12,15 @@ import {
   RiMoonLine,
   RiFullscreenLine,
   RiArrowRightLine,
-  RiArrowLeftLine,
 } from "@remixicon/react";
 import type { MapViewProps } from "./map-view";
 import { buildModel, pathOf } from "./model";
 import { initial, orbit, type Options } from "./orbit";
 import { presets } from "./space-model";
 import { KINDS } from "./style";
-import { MapView as Classic } from "./map-view";
-const key = "atlas.orbit.1";
+import { NodePanel } from "./map-panel";
+import { MapEngine } from "./engine";
+const key = "atlas.orbit.2";
 function load(): Options {
   try {
     return { ...initial, ...JSON.parse(localStorage.getItem(key) || "{}") };
@@ -30,8 +30,7 @@ function load(): Options {
 }
 export function Spatial(props: MapViewProps) {
   const [options, set] = useState(load);
-  const [plan, showPlan] = useState(false),
-    [focus, setFocus] = useState<string | null>(null);
+  const [version, bump] = useState(0);
   const [panel, show] = useState(""),
     [query, search] = useState(""),
     [sel, select] = useState(-1),
@@ -48,6 +47,7 @@ export function Spatial(props: MapViewProps) {
     world.current?.invalidate();
   }
   const m = useMemo(() => buildModel(props.dto), [props.dto]);
+  const engine = useMemo(() => new MapEngine(m, props.view), [m]);
   const matches = useMemo(() => {
     const q = query.trim().toLowerCase(),
       list: number[] = [];
@@ -76,40 +76,37 @@ export function Spatial(props: MapViewProps) {
     return () => obs.disconnect();
   }, []);
   useEffect(() => {
-    if (plan) return;
     const api = orbit(
       m,
       field.current!,
       main.current!,
       () => ref.current,
+      engine,
+      props.view,
+      props.save,
       (i) => {
         select(i);
         show("");
       },
     );
     world.current = api;
-    const id = props.focusId || focus;
+    const id = props.focusId;
     if (id && m.index.has(id)) api.focus(m.index.get(id)!);
     else select(-1);
     return () => {
       api.dispose();
       world.current = null;
     };
-  }, [m, plan, props.focusId]);
+  }, [m, props.focusId]);
   const dark =
     options.scheme === "system" ? systemDark : options.scheme === "dark";
   const mode = (i: number) => {
     show("");
-    if (i === 3) {
-      setFocus(sel < 0 ? null : m.id[sel]!);
-      showPlan(true);
-      return;
-    }
     patch({ preset: i });
   };
   useEffect(() => {
     function keydown(e: KeyboardEvent) {
-      if (plan || e.ctrlKey || e.metaKey || e.altKey) return;
+      if (e.ctrlKey || e.metaKey || e.altKey) return;
       if (e.key === "Escape") {
         if (panel) show("");
         else if (clean) hide(false);
@@ -120,7 +117,7 @@ export function Spatial(props: MapViewProps) {
         return;
       switch (e.key) {
         case " ":
-          mode((options.preset + 1) % 3);
+          mode((options.preset + 1) % presets.length);
           break;
         case "ArrowRight":
           world.current?.rotate(0.13, 0);
@@ -159,16 +156,7 @@ export function Spatial(props: MapViewProps) {
     window.addEventListener("keydown", keydown);
     return () => window.removeEventListener("keydown", keydown);
   });
-  if (plan)
-    return (
-      <>
-        <Classic {...props} focusId={focus || props.focusId} />
-        <button className="glass return-space" onClick={() => showPlan(false)}>
-          <RiArrowLeftLine size={16} />
-          3D
-        </button>
-      </>
-    );
+  const spinning = options.preset === 3 ? options.twist : options.spin;
   const toggle = (s: string) => show(panel === s ? "" : s);
   const selected = sel >= 0 && sel < m.n;
   return (
@@ -260,17 +248,16 @@ export function Spatial(props: MapViewProps) {
             </div>
             <button
               className="glass spin"
-              aria-label={options.spin ? "Пауза" : "Автовращение"}
+              aria-label={spinning ? "Пауза" : "Автовращение"}
               onClick={() => {
-                if (!options.spin) world.current?.focus(-1);
-                patch({ spin: !options.spin });
+                patch(
+                  options.preset === 3
+                    ? { twist: !options.twist }
+                    : { spin: !options.spin },
+                );
               }}
             >
-              {options.spin ? (
-                <RiPauseFill size={20} />
-              ) : (
-                <RiPlayFill size={20} />
-              )}
+              {spinning ? <RiPauseFill size={20} /> : <RiPlayFill size={20} />}
             </button>
           </div>
           <p className="space-count">
@@ -289,7 +276,7 @@ export function Spatial(props: MapViewProps) {
                 </b>
               </div>
               <button
-                onClick={() => mode(3)}
+                onClick={() => show("node")}
                 className="glass px-3 py-2 gap-1 text-xs"
               >
                 Подробнее <RiArrowRightLine size={15} />
@@ -302,7 +289,40 @@ export function Spatial(props: MapViewProps) {
               </button>
             </div>
           )}
-          {panel && (
+          {panel === "node" && selected && (
+            <section
+              className="space-sheet space-info"
+              aria-label="Сведения об узле"
+              role="dialog"
+            >
+              <NodePanel
+                key={sel}
+                engine={engine}
+                dto={props.dto}
+                node={sel}
+                projectId={props.projectId}
+                detail={props.detail}
+                version={version}
+                onClose={() => show("")}
+                onGo={(i) => {
+                  world.current?.focus(i);
+                  show("node");
+                }}
+                onLook={(i, v) => {
+                  if (v.color !== undefined)
+                    engine.setNodeColor(i, v.color ?? undefined);
+                  if (v.size !== undefined) engine.setNodeSize(i, v.size ?? 1);
+                  if (v.label !== undefined)
+                    engine.setNodeLabel(i, v.label ?? undefined);
+                  props.save({ nodes: { [m.id[i]!]: v } });
+                  bump((x) => x + 1);
+                  world.current?.refresh();
+                }}
+                onResetNode={(i) => world.current?.restore(i)}
+              />
+            </section>
+          )}
+          {panel && panel !== "node" && (
             <section
               className="space-sheet"
               role="dialog"
@@ -361,13 +381,14 @@ export function Spatial(props: MapViewProps) {
                     ))}
                   </div>
                   <p className="text-xs opacity-75 leading-5 my-4">
-                    Тяни для поворота. Два пальца или Shift и перетаскивание
-                    сдвигают карту. Касание точки открывает узел. В режиме
-                    «План» можно двигать отдельные узлы.
+                    Коснись узла, чтобы вращать карту вокруг него. Зажми узел и
+                    потяни для перемещения. Если связь слишком растянется, узел
+                    отпружинит обратно. Два пальца или Shift сдвигают карту.
                   </p>
                   <button
                     className="glass py-2 w-full text-sm"
                     onClick={() => {
+                      world.current?.restoreAll();
                       patch(initial);
                       world.current?.reset();
                     }}

@@ -202,6 +202,11 @@ assert.equal(
 );
 await a(path + "/map/view", { settings: { labels: false } }, 200, "PATCH");
 assert.equal((await a(path + "/map")).view.settings.labels, false);
+const node=(await a(path+"/map")).map.nodes[0][0]
+await a(path+"/map/view",{nodes:{[node]:{network:[.1,.2,0],dna:[.3,0,.1]}}},200,"PATCH")
+assert.deepEqual((await a(path+"/map")).view.nodes[node].network,[.1,.2,0])
+await a(path+"/map/view",{resetPositions:true},200,"PATCH")
+assert.equal((await a(path+"/map")).view.nodes[node].network,undefined)
 console.log("OK: subscriptions and saved map settings");
 const propose = (key) =>
   app.fetch(

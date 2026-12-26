@@ -339,7 +339,7 @@ export function local(
         Object.assign(view.settings, b.settings);
         if (b.resetPositions)
           for (const n of Object.values(view.nodes)) {
-            delete n.x;
+            delete n.network;delete n.brain;delete n.dna;delete n.galaxy;delete n.x;
             delete n.y;
           }
         for (const k in b.nodes) {
