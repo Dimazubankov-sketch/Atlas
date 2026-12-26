@@ -38,6 +38,9 @@ test("feed renders a nonempty server catalogue with subscriptions", () => {
       </MemoryRouter>,
     );
     expect(html).toContain("Hello World");
+    expect(html).toContain("Профиль @alan");
+    expect(html).toContain("Поставить звезду");
+    expect(html).not.toContain("Личная заметка");
     expect(html).toContain("/author/alan");
   } finally {
     vi.unstubAllGlobals();

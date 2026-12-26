@@ -306,6 +306,7 @@ export default {
                 title: p.name,
                 about: p.description,
                 author: t.user.username,
+                avatar: t.avatar,
                 name: t.user.displayName,
                 bio: t.user.bio,
                 updated: p.updatedAt,

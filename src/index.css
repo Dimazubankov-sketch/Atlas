@@ -117,3 +117,7 @@ button.bg-brand,a.bg-brand{background-image:linear-gradient(160deg,#ffffff26,tra
  .space-sheet{top:59px;max-height:calc(100% - 73px)}
 }
 @container (max-height:475px){.space-zoom{display:none}}
+@keyframes star-pop{40%{transform:scale(1.38) rotate(12deg)}75%{transform:scale(.94)}}
+@media(prefers-reduced-motion:no-preference){html:not([data-low-motion=true]) .star-btn[aria-pressed=true] svg{animation:star-pop .34s ease-out}}
+.star-btn[aria-pressed=true]{color:#db8a00}
+[data-theme=dark] .star-btn[aria-pressed=true]{color:#ffbf39}

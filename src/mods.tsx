@@ -1,7 +1,7 @@
 import { useState } from "react";
 import { Card, Button } from "./ui";
 const defaults = {
-  theme: "light",
+  theme: "dark",
   compact: false,
   lowMotion: false,
   flat: false,
@@ -15,6 +15,7 @@ function apply(p: typeof defaults) {
     document.documentElement.dataset[k] = String(
       k === "theme" && v === "auto" ? (system.matches ? "dark" : "light") : v,
     );
+  document.querySelector('meta[name="theme-color"]')?.setAttribute("content", document.documentElement.dataset.theme==="dark"?"#1b1923":"#ffffff");
 }
 function load() {
   try {
