@@ -344,6 +344,13 @@ export async function repoAction(store, u, p, h, b) {
       Date.now(),
     );
     const snapshot = inspect(files, p.id);
+    // Old snapshots used ordinal IDs. Adopt those once, then carry each ID
+    // forward by exact path and type so insertion cannot retarget a saved node.
+    if (branch === "main") {
+      const old = tip ? (await (await store.get("repos/" + p.id + "/" + tip)).json()).snapshot.tree : [];
+      const ids = new Map(old.map((entry,i)=>[entry.kind+":"+entry.path,entry.id??("00000000-0000-4000-8000-"+String(i+10).padStart(12,"0"))]));
+      for(const entry of snapshot.tree) entry.id=ids.get(entry.kind+":"+entry.path)??crypto.randomUUID();
+    }
     await store.put(
       "repos/" + p.id + "/" + commit.sha,
       JSON.stringify({ files, snapshot }),

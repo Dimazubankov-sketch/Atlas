@@ -389,3 +389,10 @@ await a("/projects", { visibility: "public", name: "test" }, 405, "PUT");
 console.log(
   "OK: isolated CC0 copy, closed and stale PRs, revocation of other sessions",
 );
+const findFile=async()=> (await a(path+"/files")).files.find(f=>f.path==="apps/mod1/send.ts").id
+const sameId=await findFile(),savedNode="atlas:file/"+sameId
+await a(path+"/map/view",{nodes:{[savedNode]:{network:[.1,-.15,0]}}},200,"PATCH")
+await a(history,{...commit,files:{"a.ts":blob("export const value = 1"),...apps},base:testHistory.refs.main})
+assert.equal(await findFile(),sameId)
+assert.deepEqual((await a(path+"/map")).view.nodes[savedNode].network,[.1,-.15,0])
+console.log("OK: stable file identity after insertion before a moved node")

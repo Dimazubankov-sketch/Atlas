@@ -23,7 +23,8 @@ import { MapEngine } from "./engine";
 const key = "atlas.orbit.2";
 function load(): Options {
   try {
-    return { ...initial, ...JSON.parse(localStorage.getItem(key) || "{}") };
+    const legacy=JSON.parse(localStorage.getItem("atlas.orbit.1")||"{}")
+    return {...initial,...legacy,preset:initial.preset,scheme:"system",...JSON.parse(localStorage.getItem(key)||"{}")};
   } catch {
     return initial;
   }

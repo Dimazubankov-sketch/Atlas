@@ -84,6 +84,7 @@ export function Author({
     img.close();
     await cloud("/avatar", { value: c.toDataURL("image/jpeg", 0.83) });
     await refetch();
+    client.invalidateQueries({queryKey:["feed"]});
   }
   return (
     <section className="author-card">

@@ -432,7 +432,12 @@ export function orbit(
     if (o.lines > 0) {
       for (let i = 1; i < n; i++)
         if (parent[i]! >= 0 && m.kind[i] !== "group") edge(i, parent[i]!);
-      for (const l of links) edge(l.a, l.b);
+      let dashed=false
+      for (const l of links) {
+        if(dashed!==!!l.inferred){dashed=!!l.inferred;ctx.setLineDash(dashed?[2,4]:[])}
+        edge(l.a,l.b)
+      }
+      if(dashed)ctx.setLineDash([])
     }
     const glow = flat ? 0 : o.glow / 100;
     ctx.globalCompositeOperation = dark ? "lighter" : "source-over";

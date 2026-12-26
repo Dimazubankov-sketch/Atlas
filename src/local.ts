@@ -47,10 +47,10 @@ export function local(
         commit: null,
       };
   const { tree, texts, model } = snapshot;
-  const files = tree.map(({ path, kind }, i) => ({
+  const files = tree.map(({ path, kind,id:stableId }, i) => ({
     path,
     kind,
-    id: uid(i + 10),
+    id: stableId??uid(i + 10),
     size: kind === "file" ? new TextEncoder().encode(texts[path]).length : null,
     language: fileLanguage(path),
   }));
@@ -156,7 +156,7 @@ export function local(
             index.get(e.from)!,
             index.get(e.to)!,
             e.kind,
-            { w: e.weight, rollup: e.rollup },
+            { w: e.weight, rollup: e.rollup, inferred:e.confidence==="inferred" },
           ]);
       } else
         for (const f of files) {

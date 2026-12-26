@@ -114,7 +114,7 @@ function Screens() {
         {(import.meta.env.DEV || import.meta.env.VITE_MAP_DEMO) && (
           <Route path="map-demo" element={<MapDemoPage />} />
         )}
-        <Route path="hub" element={<HubPage />} />
+        <Route path="hub" element={import.meta.env.VITE_LOCAL?<ProjectsPage/>:<HubPage />} />
         <Route path="settings/integrations" element={<IntegrationsPage />} />
         {/* Old address of the GitHub page (stage 2 drafts): keep the ?connected / ?error result */}
         <Route
