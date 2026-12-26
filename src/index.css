@@ -124,3 +124,17 @@ button.bg-brand,a.bg-brand{background-image:linear-gradient(160deg,#ffffff26,tra
 .space-map canvas{-webkit-touch-callout:none;-webkit-user-select:none}
 .space-info{width:min(402px,calc(100% - 24px));height:min(720px,calc(100% - 170px));padding:0;color:var(--font);right:12px}
 @container(max-width:710px){.space-info{width:calc(100% - 24px);top:auto;bottom:12px;height:min(59%,520px)}}
+.space-map.grid-map{background:radial-gradient(circle,#867eac45 .85px,transparent 1px) 0 0 / 15px 15px,#faf9ff}
+.space-map.grid-map.night{background-color:#07060c}
+.history{position:absolute;display:flex;left:14px;top:50%;flex-direction:column}
+.history button{width:42px;height:42px;display:grid;place-items:center}
+.history button:disabled{opacity:.27}
+.space-map .add-note{position:absolute;right:14px;bottom:94px;display:grid;place-items:center;background:linear-gradient(135deg,#a279ff,#7338ec);border:1px solid #ffffff52;box-shadow:0 6px 20px #5710c743,inset 0 1px 1px #fff6;color:white;width:49px;height:49px;border-radius:100%}
+.space-map:has(.add-note) .space-zoom{bottom:158px;top:auto;transform:none}
+.empty-note{position:absolute;top:45%;left:50%;transform:translate(-50%,-50%);padding:16px;border-radius:14px;max-width:270px;width:56%;background:#8956ea14;color:#8253ef;text-align:center;font-size:14px;line-height:1.6;pointer-events:none}
+.night .empty-note{color:#b196ff}
+.note-editor{position:absolute;inset:0;z-index:15;display:flex;flex-direction:column;background:white;padding:clamp(16px,4vw,44px) max(20px,calc((100% - 760px)/2));caret-color:#9561fe}
+[data-theme=dark] .note-editor{background:#060509;color:#f4f1fb}
+.note-editor ::selection{background:#9761ff55}
+@container(max-height:480px){.space-map .history{top:70px}.space-map .add-note{bottom:74px}}
+.space-map .spin[hidden]{display:none}

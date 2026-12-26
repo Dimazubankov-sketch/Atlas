@@ -120,6 +120,15 @@ it("pins the camera during pointer rotation, persists a short hold-drag and retu
       centered();
     }
     expect(save).toHaveBeenCalledTimes(1);
+    expect(Object.keys(save.mock.calls[0]![0].nodes)).toHaveLength(4)
+    options.followers=0
+    canvas.onpointerdown(event(400,400))
+    tick(12)
+    canvas.onpointermove(event(413,400))
+    tick()
+    canvas.onpointerup(event(413,400,"pointerup"))
+    tick(30)
+    expect(Object.keys(save.mock.calls[1]![0].nodes)).toHaveLength(1)
     options.preset = 3;
     tick(55);
     api.rotate(1.7, 0);

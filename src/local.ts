@@ -1,3 +1,4 @@
+import {blank,bookSchema,materialsSchema,type Book,type Materials} from "../shared/studio"
 import {
   mapViewPatchSchema,
   fileLanguage,
@@ -19,6 +20,7 @@ const uid = (n: number) =>
   "00000000-0000-4000-8000-" + String(n).padStart(12, "0");
 const key = "atlas.preview.v1";
 type State = {
+ books?:Record<string,Book>; materials?:Record<string,Materials>;
   user: UserDto;
   projects: ProjectDto[];
   tasks: TaskDto[];
@@ -319,7 +321,7 @@ export function local(
           delete data.events[t.id];
           return false;
         });
-        delete data.views[id];
+        delete data.views[id];delete data.books?.[id];delete data.materials?.[id];
         return save({ ok: true });
       }
       if (method === "PATCH") {
@@ -332,6 +334,20 @@ export function local(
     if (part === "source" && method === "DELETE") {
       p.source = null;
       return save({ ok: true });
+    }
+    if(part==="book"){
+      const books=data.books??={}
+      const book=books[id]??blank
+      if(method==="GET"&&item==="version")return {version:book.version}
+      if(method==="GET")return {book,project:p,view:data.views[id]??{settings:{},nodes:{}}}
+      if(method!=="POST"||b.version!==book.version)throw Error("Карта уже изменилась. Обнови страницу.")
+      books[id]=bookSchema.parse({...b,version:book.version+1})
+      return save({version:books[id].version})
+    }
+    if(part==="materials"){
+      const materials=data.materials??={}
+      if(method==="POST")materials[id]=materialsSchema.parse(b)
+      return save(materials[id]??{guide:"",files:[]})
     }
     if (part === "map") {
       const view: MapViewDto = (data.views[id] ??= { settings: {}, nodes: {} });

@@ -115,7 +115,7 @@ export function Feed({
       url:
         p.author === user.username && account
           ? "/projects/" + p.id
-          : "/author/" + p.author,
+          : "/public/" + p.id,
     })),
     ...(account || (handle && !own) || mode === "Подписки"
       ? []
@@ -209,6 +209,7 @@ export function Feed({
               onChange={(e) => setSearch(e.target.value)}
             />
           </label>
+          <Link className="glass h-12 px-4 font-bold text-sm max-sm:w-full whitespace-nowrap" to="/notebook/new">＋ Пустая карта</Link>
           <Link
             to="/projects/new"
             className="flex items-center justify-center text-white bg-brand hover:bg-brand-strong px-5 rounded-2xl gap-2 h-12 font-bold text-sm max-sm:w-full"
@@ -324,6 +325,7 @@ export function Feed({
               <p className="mt-4 mb-auto text-sm break-words line-clamp-3 leading-6">
                 {p.about}
               </p>
+              {post&&<Link className="text-brand text-sm mt-3" to={"/public/"+p.id}>Проект и материалы →</Link>}
               {memo && editing !== p.id && (
                 <button
                   className="text-left mt-3 break-words rounded-xl bg-brand-wash p-3 text-sm"

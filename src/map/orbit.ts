@@ -7,6 +7,8 @@ import type { Point } from "./space-model";
 import type { MapEngine } from "./engine";
 import type { MapViewDto, MapViewPatch } from "@atlas/shared";
 export const initial = {
+  flat2d: false,
+  followers: 3,
   preset: 2,
   twist: true,
   glow: 75,
@@ -30,6 +32,8 @@ export function orbit(
   view: MapViewDto,
   save: (patch: MapViewPatch) => void,
   select: (i: number) => void,
+  scene?: import("../../shared/studio").Scene,
+  playing = () => true,
 ) {
   const ctx = canvas.getContext("2d")!,
     n = m.n;
@@ -70,6 +74,14 @@ export function orbit(
     net = +(previous === 2),
     moving = false,
     dirty = true;
+  let clock = 0;
+  const tracks =
+    scene?.tracks.map((t) => ({
+      ...t,
+      indices: t.ids
+        .map((id) => m.index.get(id))
+        .filter((i): i is number => i !== undefined),
+    })) ?? [];
   const keys = ["galaxy", "brain", "network", "dna"] as const;
   const offsets = keys.map((k) => {
     const data = new Float32Array(n * 3);
@@ -107,6 +119,7 @@ export function orbit(
     offsets.forEach((a) => a.fill(0));
     save({ resetPositions: true });
   }
+  const followers = new Map<number, Point>();
   function release(cancel = false) {
     clearTimeout(timer);
     if (drag < 0) return;
@@ -114,9 +127,23 @@ export function orbit(
       arr = offsets[dragMode]!;
     if (
       cancel ||
-      stretched(delta, link) ||
-      Math.hypot(...arr.slice(i * 3, i * 3 + 3)) > 0.64
+      [...followers.keys()].some(
+        (j) => Math.hypot(...arr.slice(3 * j, 3 * j + 3)) > 1,
+      ) ||
+      (m.kind[i] !== "doc" && stretched(delta, link)) ||
+      Math.hypot(...arr.slice(i * 3, i * 3 + 3)) >
+        (m.kind[i] === "doc" ? 1 : 0.64)
     ) {
+      for (const [j, start] of followers) {
+        if (reduced() || cancel) arr.set(start, j * 3);
+        else
+          springs.set(j, {
+            time: performance.now(),
+            start,
+            diff: delta,
+            mode: dragMode,
+          });
+      }
       if (reduced() || cancel) arr.set(saved, i * 3);
       else
         springs.set(i, {
@@ -127,12 +154,14 @@ export function orbit(
         });
     } else
       save({
-        nodes: {
-          [m.id[i]!]: {
-            [keys[dragMode]!]: Array.from(arr.slice(i * 3, i * 3 + 3)),
-          },
-        },
+        nodes: Object.fromEntries(
+          [i, ...followers.keys()].map((j) => [
+            m.id[j]!,
+            { [keys[dragMode]!]: Array.from(arr.slice(3 * j, 3 * j + 3)) },
+          ]),
+        ),
       });
+    followers.clear();
     if (i === selected) blend = 0;
     drag = -1;
     hover = -1;
@@ -255,15 +284,17 @@ export function orbit(
       if (age >= 0.85) springs.delete(i);
     }
     if (!pointers.size) {
-      if (o.preset === 3 && o.twist && !slow) phase += dt * o.speed * 0.09;
+      if (o.preset === 3 && o.twist && !slow && playing())
+        phase += dt * o.speed * 0.09;
       yaw += vx * dt;
       pitch += vy * dt;
       vx *= Math.exp(-dt * 4.9);
       vy *= Math.exp(-dt * 4.9);
-      if (o.preset !== 3 && o.spin && !slow) {
+      if (o.preset !== 3 && o.spin && !slow && playing() && !o.flat2d) {
         yaw += dt * o.speed * 0.01;
       }
     }
+    if (o.flat2d) yaw = pitch = vx = vy = 0;
     pitch = clamp(pitch, -1.51, 1.51);
     zoom += (target - zoom) * (slow ? 1 : 1 - Math.exp(-dt * 12));
     const ca = Math.cos(yaw),
@@ -302,6 +333,18 @@ export function orbit(
           (v + offsets[3]![k]!) * dna;
       }
     }
+    if (!slow && playing() && !pointers.size) clock += dt;
+    for (const { indices, points, seconds } of tracks) {
+      const pos = ((clock % seconds) / seconds) * points.length,
+        k = Math.floor(pos),
+        u = pos - k;
+      for (const i of indices)
+        for (let d = 0; d < 3; d++) {
+          const a = points[k]![d]!,
+            b = points[(k + 1) % points.length]![d]!;
+          xyz[3 * i + d] = xyz[3 * i + d]! + a + (b - a) * u;
+        }
+    }
     // Translate the whole scene before rotation, so the chosen point stays fixed at every angle.
     blend = slow ? 1 : Math.min(1, blend + dt * 3.8);
     if (drag < 0)
@@ -316,7 +359,7 @@ export function orbit(
         a = x * ca + z * sa,
         b = z * ca - x * sa,
         c = y * cb - b * sb,
-        d = y * sb + b * cb;
+        d = o.flat2d ? 0 : y * sb + b * cb;
       const f = (r * 3.8) / Math.max(0.5, 3.8 - d * (1 - dna));
       sx[i] = a * f;
       sy[i] = c * f;
@@ -341,7 +384,10 @@ export function orbit(
       sb,
       brain,
       pivot,
-      amount: flat ? 0 : Math.max(0, 1 - net - dna) * o.dust * 0.0125,
+      amount:
+        flat || o.flat2d || !n
+          ? 0
+          : Math.max(0, 1 - net - dna) * o.dust * 0.0125,
       dark,
       time: t,
     };
@@ -415,7 +461,7 @@ export function orbit(
         : (1 - 0.84 * dna) *
           o.lines *
           0.01 *
-          (n > 900 ? 0.205 : dark ? 0.55 : 0.39);
+          (m.kind[i] === "doc" ? 1 : n > 900 ? 0.205 : dark ? 0.55 : 0.39);
       ctx.strokeStyle = lit ? (dark ? "#efe7ff" : "#632ad1") : color(i);
       ctx.lineWidth = lit ? 1.55 : 0.78;
       ctx.beginPath();
@@ -432,12 +478,15 @@ export function orbit(
     if (o.lines > 0) {
       for (let i = 1; i < n; i++)
         if (parent[i]! >= 0 && m.kind[i] !== "group") edge(i, parent[i]!);
-      let dashed=false
+      let dashed = false;
       for (const l of links) {
-        if(dashed!==!!l.inferred){dashed=!!l.inferred;ctx.setLineDash(dashed?[2,4]:[])}
-        edge(l.a,l.b)
+        if (dashed !== !!l.inferred) {
+          dashed = !!l.inferred;
+          ctx.setLineDash(dashed ? [2, 4] : []);
+        }
+        edge(l.a, l.b);
       }
-      if(dashed)ctx.setLineDash([])
+      if (dashed) ctx.setLineDash([]);
     }
     const glow = flat ? 0 : o.glow / 100;
     ctx.globalCompositeOperation = dark ? "lighter" : "source-over";
@@ -478,6 +527,7 @@ export function orbit(
         engine.sizeMul[i]! *
         rad *
         (1 + dna * (0.55 + clamp(sz[i]! * 1.55, -0.74, 0.95))) *
+        (m.kind[i] === "doc" ? 1.65 : 1) *
         (v ? 1.32 : i === 0 ? 1.23 : 1) *
         (0.99 + 0.1 * sz[i]!);
       ctx.globalAlpha =
@@ -568,6 +618,7 @@ export function orbit(
       ctx.fillText(label, x + 14, y + 10.5);
     }
     if (
+      (!slow && playing() && tracks.length > 0) ||
       dirty ||
       springs.size > 0 ||
       blend < 1 ||
@@ -577,7 +628,9 @@ export function orbit(
       Math.abs(brain - +(o.preset === 1)) + Math.abs(net - +(o.preset === 2)) >
         0.0005 ||
       (!slow &&
-        ((!pointers.size && (o.preset === 3 ? o.twist : o.spin)) ||
+        ((!pointers.size &&
+          playing() &&
+          (o.preset === 3 ? o.twist : o.spin && !o.flat2d)) ||
           Math.abs(vx) + Math.abs(vy) > 0.004))
     )
       invalidate();
@@ -614,6 +667,27 @@ export function orbit(
         moving = true;
         drag = i;
         dragMode = opts().preset;
+        if (opts().followers) {
+          const connected = new Set([parent[i]!]);
+          for (const l of links)
+            if (l.a === i || l.b === i) connected.add(l.a === i ? l.b : l.a);
+          const dist = (j: number) =>
+            (connected.has(j) || parent[j] === i ? 0 : 1e6) +
+            Math.hypot(sx[j]! - sx[i]!, sy[j]! - sy[i]!);
+          for (const j of order
+            .filter((j) => j !== i && visible[j])
+            .sort((a, b) => dist(a) - dist(b))
+            .slice(0, opts().followers)) {
+            followers.set(
+              j,
+              springs.get(j)?.start ??
+                (Array.from(
+                  offsets[dragMode]!.slice(j * 3, j * 3 + 3),
+                ) as Point),
+            );
+            springs.delete(j);
+          }
+        }
         hover = i;
         const entry = springs.get(i);
         saved =
@@ -660,9 +734,12 @@ export function orbit(
         yaw,
         pitch,
       );
-      const f = Math.min(1, 1.05 / Math.max(0.01, Math.hypot(...delta)));
+      const f = Math.min(1, 2.05 / Math.max(0.01, Math.hypot(...delta)));
       for (let d = 0; d < 3; d++)
         offsets[dragMode]![3 * drag + d] = saved[d]! + delta[d]! * f;
+      for (const [j, start] of followers)
+        for (let k = 0; k < 3; k++)
+          offsets[dragMode]![3 * j + k] = start[k]! + delta[k]! * f;
       invalidate();
       return;
     }
@@ -674,7 +751,7 @@ export function orbit(
       target = clamp((target * dist(p)) / Math.max(1, dist(old)), 0.33, 9);
       tx += x / 2;
       ty += y / 2;
-    } else if (e.shiftKey || e.buttons === 2) {
+    } else if (opts().flat2d || e.shiftKey || e.buttons === 2) {
       tx += x;
       ty += y;
     } else {
@@ -719,9 +796,22 @@ export function orbit(
     target = k;
     invalidate();
   };
+  if (scene?.camera) {
+    const c = scene.camera;
+    if (c.focus) focus(m.index.get(c.focus) ?? -1);
+    yaw = c.yaw;
+    pitch = c.pitch;
+    zoom = target = c.zoom;
+  }
   canvas.addEventListener("wheel", wheel, { passive: false });
   document.addEventListener("visibilitychange", invalidate);
   return {
+    capture: () => ({
+      yaw: yaw % (2 * Math.PI),
+      pitch,
+      zoom: target,
+      focus: m.id[selected],
+    }),
     focus,
     restore,
     restoreAll,

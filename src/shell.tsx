@@ -32,7 +32,7 @@ export function AppShell({ user }: { user: UserDto }) {
     progress = useMotionValue(0);
   const [open, setOpen] = useState(false);
   const loc = useLocation(),
-    full = !!useMatch("/projects/:id/map") || loc.pathname === "/map-demo" || loc.pathname === "/showcase";
+    full = !!useMatch("/projects/:id/map") || loc.pathname.endsWith("/book") || loc.pathname === "/map-demo" || loc.pathname === "/showcase";
   const [mobile, setMobile] = useState(innerWidth < 768);
   useEffect(() => {
     const update = () => {

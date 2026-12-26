@@ -396,3 +396,27 @@ await a(history,{...commit,files:{"a.ts":blob("export const value = 1"),...apps}
 assert.equal(await findFile(),sameId)
 assert.deepEqual((await a(path+"/map")).view.nodes[savedNode].network,[.1,-.15,0])
 console.log("OK: stable file identity after insertion before a moved node")
+const notebook=(await a("/projects",{name:"Journal",visibility:"private"})).project
+const journal="/projects/"+notebook.id
+const studioToken=(await a("/keys",{project:notebook.id,studio:true})).token
+async function studioCall(token,name,args={}){
+ return app.fetch(new Request("https://example.org/workspace-api/mcp",{method:"POST",headers:{Authorization:"Bearer "+token},body:JSON.stringify({jsonrpc:"2.0",id:2,method:name?"tools/call":"tools/list",params:{name,arguments:args}})}),env)
+}
+assert.equal((await (await studioCall(studioToken)).json()).result.tools.length,2)
+const noteId="atlas:file/"+crypto.randomUUID()
+const book={version:0,notes:[{id:noteId,title:"Private diary",text:"personal",links:[]}],scenes:{book:{tracks:[{ids:[noteId],seconds:5,points:[[0,0,0],[.1,0,0]]}],camera:{yaw:0,pitch:.1,zoom:2}}}}
+assert.equal((await studioCall(studioToken,"save_studio",book)).status,200)
+assert.equal((await studioCall(studioToken,"save_studio",book)).status,409)
+assert.equal((await a(journal+"/book")).book.version,1)
+await b(journal+"/book",undefined,400)
+assert.match(JSON.stringify(await (await studioCall(studioToken,"read_studio")).json()),/Private diary/)
+const mat={guide:"Guide",files:[{name:"SKILL.md",data:btoa("instructions")}]}
+await a(journal+"/materials",mat)
+const pub="/public-project?id="+notebook.id
+await b(pub,undefined,403)
+await a(journal,{name:notebook.name,visibility:"public",rights:"CC0"},200,"PATCH")
+assert.deepEqual((await b(pub)).materials,mat)
+assert.doesNotMatch(JSON.stringify(await b(pub)),/Private diary/)
+await a(journal,{name:notebook.name,visibility:"private"},200,"PATCH")
+await b(pub,undefined,403)
+console.log("OK: private notebook, scoped MCP animation, publication and revocation")

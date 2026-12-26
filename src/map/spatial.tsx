@@ -1,3 +1,5 @@
+import { changeTheme } from "../mods";
+import { Animation, type Controls } from "./animation";
 import { useState, useEffect, useMemo, useRef } from "react";
 import {
   RiAddLine,
@@ -23,13 +25,22 @@ import { MapEngine } from "./engine";
 const key = "atlas.orbit.2";
 function load(): Options {
   try {
-    const legacy=JSON.parse(localStorage.getItem("atlas.orbit.1")||"{}")
-    return {...initial,...legacy,preset:initial.preset,scheme:"system",...JSON.parse(localStorage.getItem(key)||"{}")};
+    const legacy = JSON.parse(localStorage.getItem("atlas.orbit.1") || "{}");
+    return {
+      ...initial,
+      ...legacy,
+      preset: initial.preset,
+      ...JSON.parse(localStorage.getItem(key) || "{}"),
+      scheme: "system",
+    };
   } catch {
     return initial;
   }
 }
-export function Spatial(props: MapViewProps) {
+export function Spatial(props: MapViewProps & { studio?: Controls }) {
+  const studio = props.studio;
+  const play = useRef(true);
+  const active = !!studio?.scene?.tracks.length;
   const [options, set] = useState(load);
   const [version, bump] = useState(0);
   const [panel, show] = useState(""),
@@ -40,6 +51,10 @@ export function Spatial(props: MapViewProps) {
   ref.current = clean ? { ...options, labels: 0 } : options;
   function patch(p: Partial<Options>) {
     const next = { ...options, ...p };
+    studio?.record({ undo: () => apply(options), redo: () => apply(next) });
+    apply(next);
+  }
+  function apply(next: Options) {
     set(next);
     ref.current = next;
     try {
@@ -48,7 +63,10 @@ export function Spatial(props: MapViewProps) {
     world.current?.invalidate();
   }
   const m = useMemo(() => buildModel(props.dto), [props.dto]);
-  const engine = useMemo(() => new MapEngine(m, props.view), [m]);
+  const engine = useMemo(
+    () => new MapEngine(m, props.view),
+    [m, studio?.epoch],
+  );
   const matches = useMemo(() => {
     const q = query.trim().toLowerCase(),
       list: number[] = [];
@@ -89,16 +107,18 @@ export function Spatial(props: MapViewProps) {
         select(i);
         show("");
       },
+      studio?.scene,
+      () => play.current,
     );
     world.current = api;
     const id = props.focusId;
     if (id && m.index.has(id)) api.focus(m.index.get(id)!);
-    else select(-1);
+    else if (!studio?.scene?.camera?.focus) select(-1);
     return () => {
       api.dispose();
       world.current = null;
     };
-  }, [m, props.focusId]);
+  }, [m, props.focusId, studio?.scene, studio?.epoch]);
   const dark =
     options.scheme === "system" ? systemDark : options.scheme === "dark";
   const mode = (i: number) => {
@@ -107,6 +127,7 @@ export function Spatial(props: MapViewProps) {
   };
   useEffect(() => {
     function keydown(e: KeyboardEvent) {
+      if (document.querySelector(".note-editor")) return;
       if (e.ctrlKey || e.metaKey || e.altKey) return;
       if (e.key === "Escape") {
         if (panel) show("");
@@ -157,12 +178,20 @@ export function Spatial(props: MapViewProps) {
     window.addEventListener("keydown", keydown);
     return () => window.removeEventListener("keydown", keydown);
   });
-  const spinning = options.preset === 3 ? options.twist : options.spin;
+  const spinning = active
+    ? play.current
+    : options.preset === 3
+      ? options.twist
+      : options.spin;
   const toggle = (s: string) => show(panel === s ? "" : s);
   const selected = sel >= 0 && sel < m.n;
   return (
     <section
-      className={"space-map " + (dark ? "night" : "day")}
+      className={
+        "space-map " +
+        (options.flat2d || studio?.editor ? "grid-map " : "") +
+        (dark ? "night" : "day")
+      }
       data-testid="space-map"
       aria-label="Карта проекта"
     >
@@ -191,6 +220,7 @@ export function Spatial(props: MapViewProps) {
       </button>
       {!clean && (
         <>
+          {studio?.tools}
           <div className="space-head">{props.header}</div>
           <div className="space-tools">
             <button
@@ -203,7 +233,7 @@ export function Spatial(props: MapViewProps) {
             <button
               className="glass"
               aria-label={dark ? "Светлая карта" : "Тёмная карта"}
-              onClick={() => patch({ scheme: dark ? "light" : "dark" })}
+              onClick={() => changeTheme(dark ? "light" : "dark")}
             >
               {dark ? <RiSunLine size={20} /> : <RiMoonLine size={19} />}
             </button>
@@ -249,8 +279,17 @@ export function Spatial(props: MapViewProps) {
             </div>
             <button
               className="glass spin"
-              aria-label={spinning ? "Пауза" : "Автовращение"}
+              hidden={options.flat2d && !active && options.preset !== 3}
+              aria-label={
+                spinning ? "Пауза" : active ? "Воспроизвести" : "Автовращение"
+              }
               onClick={() => {
+                if (active) {
+                  play.current = !play.current;
+                  bump((x) => x + 1);
+                  world.current?.invalidate();
+                  return;
+                }
                 patch(
                   options.preset === 3
                     ? { twist: !options.twist }
@@ -270,17 +309,20 @@ export function Spatial(props: MapViewProps) {
             <div className="node-focus glass">
               <div className="flex-1 min-w-0">
                 <span className="block text-xs opacity-70">
-                  {KINDS[m.kind[sel]!].title}
+                  {studio?.editor ? "Запись" : KINDS[m.kind[sel]!].title}
                 </span>
                 <b className="block truncate">
                   {pathOf(m, sel) || m.label[sel]}
                 </b>
               </div>
               <button
-                onClick={() => show("node")}
+                onClick={() =>
+                  studio?.editor ? studio.editor(m.id[sel]!) : show("node")
+                }
                 className="glass px-3 py-2 gap-1 text-xs"
               >
-                Подробнее <RiArrowRightLine size={15} />
+                {studio?.editor ? "Изменить" : "Подробнее"}{" "}
+                <RiArrowRightLine size={15} />
               </button>
               <button
                 aria-label="Снять выделение"
@@ -343,8 +385,36 @@ export function Spatial(props: MapViewProps) {
               </div>
               {panel === "settings" ? (
                 <>
+                  <div className="flex gap-2 mb-3">
+                    {["2D", "3D"].map((s, i) => (
+                      <button
+                        className="glass px-5 py-2"
+                        key={s}
+                        aria-pressed={options.flat2d === (i === 0)}
+                        onClick={() => patch({ flat2d: i === 0 })}
+                      >
+                        {s}
+                      </button>
+                    ))}
+                  </div>
+                  {studio && (
+                    <Animation
+                      studio={studio}
+                      dto={props.dto}
+                      selected={m.id[sel]}
+                      capture={() => world.current?.capture()}
+                      close={() => show("")}
+                    />
+                  )}
                   {(
                     [
+                      [
+                        "followers",
+                        "Соседи при захвате · 0 только один",
+                        0,
+                        24,
+                        1,
+                      ],
                       ["glow", "Свечение", 0, 100, 1],
                       ["size", "Радиус узлов", 2, 8, 0.2],
                       ["lines", "Связи", 0, 100, 1],

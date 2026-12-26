@@ -127,7 +127,7 @@ export function buildModel(dto: MapDto): MapModel {
       for (let i = later.length - 1; i >= 0; i--) stack.push(later[i]!);
     }
   };
-  for (const r of roots.sort(order)) {
+  for (const r of roots.every(i=>src[i]![2]==="doc")?roots:roots.sort(order)) {
     const t = src[r]!;
     const at = add(t[0], t[2], t[3], t[4], -1, belowSrc[r]!, kids[r]!.length);
     mapped[r] = at;

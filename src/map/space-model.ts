@@ -214,6 +214,11 @@ export function spaceModel(m: MapModel, count: number) {
       poses[2][3 * i + d] = root
         ? 0
         : sphere[d]! * 0.72 + (p >= 0 ? poses[2][3 * p + d]! * 0.34 : 0);
+    if(m.kind[i]==="doc"&&p<0){
+      groups[i]=i%8
+      const len=Math.min(.88,.37*Math.sqrt(i))
+      poses[2].set([len*Math.cos(angle),len*Math.sin(angle),i?.16*Math.sin(i):0],3*i)
+    }
   }
   // Decorative dust never enters hit-testing, labels, counts or the dependency graph.
   const dust = new Float32Array(count * 9);

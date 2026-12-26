@@ -113,7 +113,7 @@ export function ProjectsPage() {
       <ul className="grid gap-4 sm:grid-cols-2">
         {projects.data?.map((p) => (
           <li key={p.id}>
-            <Link to={`/projects/${p.id}${p.source?"/map":""}`} className="block h-full rounded-card border border-line bg-white p-5 shadow-card transition-colors hover:border-brand-soft">
+            <Link to={`/projects/${p.id}${p.source?"/map":"/book"}`} className="block h-full rounded-card border border-line bg-white p-5 shadow-card transition-colors hover:border-brand-soft">
               <div className="flex items-start justify-between gap-3">
                 <p className="truncate text-[17px] font-bold">{p.name}</p>
                 <Visibility v={p.visibility} />
@@ -246,8 +246,10 @@ export function ProjectFrame({ id, children }: { id: string; children: (p: Proje
       </div>
       <nav aria-label="Разделы проекта" className="mb-6 flex gap-6 overflow-x-auto border-b border-line">
         {tab(`/projects/${id}`, account?"Изменения":"Обзор")}
+        {account&&tab(`/projects/${id}/materials`, "Материалы")}
         {account&&tab(`/projects/${id}/release`, "Публикация")}
         {!account&&tab(`/projects/${id}/files`, "Структура файлов")}
+        {tab(`/projects/${id}/book`, "Блокнот")}
         {tab(`/projects/${id}/docs`, "Документы")}
         {tab(`/projects/${id}/map`, "Карта")}
         {tab(`/projects/${id}/settings`, "Настройки")}

@@ -1,3 +1,5 @@
+import {Studio,CreateBook} from "./map/studio"
+import {MaterialsPage,PublicProject} from "./materials"
 import { Mods } from "./mods";
 import { ReleasePage } from "./release";
 import { Connect } from "./connect";
@@ -88,6 +90,10 @@ function Screens() {
         <Route path="author/:handle" element={<Feed key="author" user={user} />} />
         <Route path="mods" element={<Mods />} />
         <Route path="settings" element={<SettingsPage user={user} />} />
+        <Route path="notebook/new" element={<CreateBook/>}/>
+        <Route path="projects/:id/book" element={<Studio/>}/>
+        <Route path="public/:id" element={<PublicProject/>}/>
+        <Route path="projects/:id/materials" element={<MaterialsPage/>}/>
         <Route path="projects" element={<ProjectsPage />} />
         <Route path="projects/new" element={<NewProjectPage />} />
         <Route path="projects/:id" element={<ProjectOverviewPage />} />

@@ -33,6 +33,11 @@ function load() {
   }
 }
 apply(load());
+export function changeTheme(theme:string){
+ const p={...load(),theme}
+ localStorage.setItem(key,JSON.stringify(p))
+ apply(p)
+}
 export function Mods() {
   const [mods, set] = useState(load);
   const save = (p: typeof defaults) => {

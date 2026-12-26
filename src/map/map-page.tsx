@@ -10,6 +10,7 @@ import { Alert, Card } from "../ui";
 import { AnalysisSummary, ArchDetail } from "./arch-panel";
 import { FileContextPanel } from "../code/docs";
 import { infraDemoMap, syntheticMap } from "./demo";
+import {Studio} from "./studio"
 import { Spatial as MapView } from "./spatial";
 
 import { local } from "../local";
@@ -119,7 +120,7 @@ export function ProjectMapPage() {
   const [failed, setFailed] = useState<unknown>(null);
   const save = useMutation({
     // Sent as the person leaves the page too (the last moved node, the camera): it must not be cut off.
-    mutationFn: (patch: MapViewPatch) => api<{ view: MapViewDto }>("PATCH", `/projects/${id}/map/view`, patch, { keepalive: true }),
+    scope:{id:"map-"+id},mutationFn: (patch: MapViewPatch) => api<{ view: MapViewDto }>("PATCH", `/projects/${id}/map/view`, patch, { keepalive: true }),
     onSuccess: (r) => {
       setFailed(null);
       // Keep both layers' caches in step: they share one stored view.
@@ -207,15 +208,8 @@ export function ProjectMapPage() {
   const note = layer === "architecture" ? (analysing ? "Архитектура · идёт анализ" : stale ? "Архитектура · по предыдущему коммиту" : "Архитектура из кода") : map.sources.some((s) => s.truncated) ? "Карта проекта · показана часть репозитория" : undefined;
   return (
     <>
-      <MapView
-        key={layer}
-        dto={map}
-        view={view}
-        save={save.mutate}
-        projectId={id}
-        focusId={focus}
-        detail={(nodeId, go) => (nodeId.startsWith("atlas:arch/") ? <ArchDetail projectId={id} nodeId={nodeId} onGo={go} /> : <FileContextPanel projectId={id} nodeId={nodeId} />)}
-        header={
+      <Studio map={{dto:map,view,save:save.mutate,projectId:id,focusId:focus,
+        detail:(nodeId, go) => (nodeId.startsWith("atlas:arch/") ? <ArchDetail projectId={id} nodeId={nodeId} onGo={go} /> : <FileContextPanel projectId={id} nodeId={nodeId} />),header:
           <>
             <Crumb to={`/projects/${id}`} title={map.project.name} note={note} />
             <LayerSwitch layer={layer} onChange={setLayer} busy={analysing} />
@@ -225,7 +219,7 @@ export function ProjectMapPage() {
               </button>
             )}
           </>
-        }
+        }}
       />
       {info && layer === "architecture" && (
         <div className="absolute left-3 top-[68px] z-20 w-[min(360px,calc(100vw-24px))] rounded-card border border-line bg-white p-4 shadow-[0_12px_40px_rgb(28_21_48/0.16)]" role="dialog" aria-label="Анализ кода" data-testid="arch-info-panel">
