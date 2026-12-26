@@ -41,13 +41,37 @@ async function password(value, salt) {
     ),
   );
 }
+async function readJson(req, limit) {
+  if (Number(req.headers.get("Content-Length")) > limit)
+    deny("Слишком большой запрос", 413);
+  const reader = req.body?.getReader();
+  if (!reader) deny("Нужен JSON", 400);
+  const decoder = new TextDecoder("utf-8", { fatal: true });
+  let text = "",
+    length = 0;
+  while (true) {
+    const { value, done } = await reader.read();
+    if (done) break;
+    length += value.byteLength;
+    if (length > limit) {
+      void reader.cancel();
+      deny("Слишком большой запрос", 413);
+    }
+    text += decoder.decode(value, { stream: true });
+  }
+  const body = JSON.parse(text + decoder.decode());
+  if (!body || typeof body !== "object" || Array.isArray(body))
+    deny("Нужен объект", 400);
+  return body;
+}
 export default {
   async fetch(req, env) {
     try {
       const url = new URL(req.url),
         path = url.pathname,
         m = req.method;
-      if (path.startsWith("/published/")) return await serve(req, env.BUCKET);
+      if (path.startsWith("/published/") || path.startsWith("/preview/"))
+        return await serve(req, env.BUCKET);
       if (!path.startsWith("/workspace-api/")) {
         const p = path === "/" ? "/index.html" : path;
         if (!Object.hasOwn(assets, p))
@@ -93,7 +117,51 @@ export default {
           deny("Unauthorized", 401);
         const revision = member.repos?.[key.project]?.refs.main;
         if (!revision) deny("Нет коммитов", 404);
-        const input = await req.json();
+        const input = await readJson(req, 2_000_000);
+        if (
+          input.method === "tools/call" &&
+          input.params?.name === "deploy_main" &&
+          key.deploy === true &&
+          input.jsonrpc === "2.0" &&
+          input.id != null
+        ) {
+          const args = input.params.arguments;
+          const project = member.projects.find((p) => p.id === key.project);
+          if (
+            args?.revision !== revision ||
+            !["stage", "promote"].includes(args.action)
+          )
+            deny("Проверь main и действие", 409);
+          const r = await release(store, member.repos[key.project], project, {
+            action: args.action,
+            sha: revision,
+            id: args.build,
+          });
+          if (
+            !(await store.put("workspace-v1.json", JSON.stringify(state), {
+              onlyIf: { etagMatches: obj.etag },
+            }))
+          )
+            deny("Обнови состояние проекта", 409);
+          const info = {
+            revision,
+            active: r.live,
+            build: r.staged?.id,
+            preview: r.staged
+              ? url.origin + "/preview/" + project.id + "/" + r.staged.id + "/"
+              : undefined,
+          };
+          return Response.json(
+            {
+              jsonrpc: "2.0",
+              id: input.id,
+              result: {
+                content: [{ type: "text", text: JSON.stringify(info) }],
+              },
+            },
+            { headers: { "Cache-Control": "no-store" } },
+          );
+        }
         const payload =
           input.method === "tools/call"
             ? await (
@@ -101,6 +169,21 @@ export default {
               ).json()
             : {};
         let data = rpc(input, payload.snapshot, revision);
+        if (key.deploy && input.method === "tools/list")
+          data.result.tools.push({
+            name: "deploy_main",
+            description:
+              "Stage static output for the exact main revision, then promote by build ID only when publication is intended. Promotion updates the Atlas site.",
+            inputSchema: {
+              type: "object",
+              required: ["action", "revision"],
+              properties: {
+                action: { type: "string", enum: ["stage", "promote"] },
+                revision: { type: "string" },
+                build: { type: "string" },
+              },
+            },
+          });
         if (key.write && input.method === "tools/list")
           data.result.tools.push(tool);
         if (
@@ -139,7 +222,13 @@ export default {
         deny();
       if (Number(req.headers.get("Content-Length")) > 17000000)
         deny("Слишком большой запрос", 413);
-      const body = m === "GET" ? {} : await req.json();
+      const body =
+        m === "GET"
+          ? {}
+          : await readJson(
+              req,
+              route.endsWith("/history") ? 17_000_000 : 1_000_000,
+            );
       const session = req.headers
         .get("cookie")
         ?.match(/(?:^|; *)atlas_session=([a-f0-9-]{36})/)?.[1];
@@ -387,6 +476,7 @@ export default {
                 id: uuid(),
                 project: body.project,
                 write: body.write === true,
+                deploy: body.deploy === true,
                 hash: await digest("Bearer " + token),
                 created: Date.now(),
               });

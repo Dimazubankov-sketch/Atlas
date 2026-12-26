@@ -16,7 +16,12 @@ const objects = new Map(),
 function client() {
   let cookie = "",
     id = "";
-  return async (path, body, status = 200, method = body ? "POST" : "GET") => {
+  const request = async (
+    path,
+    body,
+    status = 200,
+    method = body ? "POST" : "GET",
+  ) => {
     const res = await app.fetch(
       new Request("https://example.org/workspace-api" + path, {
         method,
@@ -38,6 +43,8 @@ function client() {
     }
     return json;
   };
+  request.cookie = () => cookie;
+  return request;
 }
 const a = client(),
   b = client(),
@@ -173,7 +180,22 @@ const v1 = await a(release, { action: "publish", sha: merge.refs.main });
 assert.equal(await (await published()).text(), "v2");
 const next = await a(history, { ...commit, base: merge.refs.main });
 assert.equal(await (await published()).text(), "v2");
-await a(release, { action: "publish", sha: next.refs.main });
+const candidate = (await a(release, { action: "stage", sha: next.refs.main }))
+  .staged;
+const preview = async (client) =>
+  app.fetch(
+    new Request(
+      "https://example.org/preview/" + p.id + "/" + candidate.id + "/",
+      { headers: { cookie: client.cookie() } },
+    ),
+    env,
+  );
+assert.equal((await preview(b)).status, 404);
+assert.match(await (await preview(a)).text(), /v1/);
+assert.equal(await (await published()).text(), "v2");
+await a(release, { action: "promote", id: "old" }, 409);
+await a(release, { action: "promote", id: candidate.id });
+assert.equal((await preview(a)).status, 404);
 assert.match(await (await published()).text(), /v1/);
 await a(release, { action: "rollback", id: v1.live });
 assert.equal(await (await published()).text(), "v2");
@@ -202,11 +224,19 @@ assert.equal(
 );
 await a(path + "/map/view", { settings: { labels: false } }, 200, "PATCH");
 assert.equal((await a(path + "/map")).view.settings.labels, false);
-const node=(await a(path+"/map")).map.nodes[0][0]
-await a(path+"/map/view",{nodes:{[node]:{network:[.1,.2,0],dna:[.3,0,.1]}}},200,"PATCH")
-assert.deepEqual((await a(path+"/map")).view.nodes[node].network,[.1,.2,0])
-await a(path+"/map/view",{resetPositions:true},200,"PATCH")
-assert.equal((await a(path+"/map")).view.nodes[node].network,undefined)
+const node = (await a(path + "/map")).map.nodes[0][0];
+await a(
+  path + "/map/view",
+  { nodes: { [node]: { network: [0.1, 0.2, 0], dna: [0.3, 0, 0.1] } } },
+  200,
+  "PATCH",
+);
+assert.deepEqual(
+  (await a(path + "/map")).view.nodes[node].network,
+  [0.1, 0.2, 0],
+);
+await a(path + "/map/view", { resetPositions: true }, 200, "PATCH");
+assert.equal((await a(path + "/map")).view.nodes[node].network, undefined);
 console.log("OK: subscriptions and saved map settings");
 const propose = (key) =>
   app.fetch(
@@ -264,3 +294,34 @@ await a(path, { name: p.name, visibility: "private" }, 200, "PATCH");
 assert.equal((await b("/author?handle=one")).stars, 0);
 assert.equal((await b("/author?handle=one")).projects, 0);
 console.log("OK: public stats, CC0 opt-in, private notes");
+const deployCall = async (key, action, build, revision = next.refs.main) =>
+  app.fetch(
+    new Request("https://example.org/workspace-api/mcp", {
+      method: "POST",
+      headers: { Authorization: "Bearer " + key },
+      body: JSON.stringify({
+        jsonrpc: "2.0",
+        id: 7,
+        method: "tools/call",
+        params: { name: "deploy_main", arguments: { action, revision, build } },
+      }),
+    }),
+    env,
+  );
+assert.ok((await (await deployCall(scoped.token, "stage")).json()).error);
+const deployKey = (await a("/keys", { project: p.id, deploy: true })).token;
+assert.equal((await deployCall(deployKey, "stage", null, "stale")).status, 409);
+const staged = JSON.parse(
+  (await (await deployCall(deployKey, "stage")).json()).result.content[0].text,
+);
+const charged = (await a(release)).used;
+assert.ok(charged > 0);
+assert.equal(
+  (await deployCall(deployKey, "promote", staged.build)).status,
+  200,
+);
+assert.equal((await a(release)).used, charged);
+assert.equal((await a(release)).live, staged.build);
+console.log(
+  "OK: owner-only previews, scoped MCP deployment, no double billing",
+);

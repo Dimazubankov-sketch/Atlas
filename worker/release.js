@@ -42,7 +42,13 @@ export async function release(store, h, p, body) {
       const previous = h.releases.find((r) => r.id === body.id);
       if (!previous) fail("Версия не найдена");
       h.live = previous.id;
-    } else if (body.action === "publish") {
+    } else if (body.action === "promote") {
+      if (!h.staged || h.staged.id !== body.id || h.staged.sha !== h.refs.main)
+        fail("Сборка устарела. Подготовь текущую версию main");
+      h.live = h.staged.id;
+      h.releases.unshift({ ...h.staged, published: Date.now() });
+      h.staged = null;
+    } else if (body.action === "publish" || body.action === "stage") {
       if (limit && used >= limit) fail("Лимит исчерпан");
       const sha = h.refs.main;
       if (!sha || body.sha !== sha) fail("Обнови страницу и проверь main");
@@ -78,18 +84,24 @@ export async function release(store, h, p, body) {
       const ms = Math.max(1, Date.now() - start);
       if (limit && used + ms > limit) fail("Недостаточно минут");
       if (limit) h.usage[month] = used + ms;
-      h.releases.unshift({
+      const build = {
         id,
         sha,
         stamp: start,
         ms,
         dir: dir || "/",
         count: Object.keys(output).length,
-      });
-      h.live = id;
+      };
+      if (body.action === "stage") h.staged = build;
+      else {
+        h.releases.unshift(build);
+        h.live = id;
+        h.staged = null;
+      }
     } else fail("Неизвестное действие");
   }
   return {
+    staged: h.staged,
     domain: h.domain,
     main: h.refs.main,
     live: h.live,
@@ -99,7 +111,8 @@ export async function release(store, h, p, body) {
   };
 }
 export async function serve(req, store) {
-  const [, , id, ...parts] = new URL(req.url).pathname.split("/");
+  const [, route, id, ...parts] = new URL(req.url).pathname.split("/");
+  const preview = route === "preview";
   const s = await (await store.get("workspace-v1.json"))?.json();
   const owner = s?.members.find((u) => u.projects.some((p) => p.id === id));
   const p = owner?.projects.find((p) => p.id === id);
@@ -108,14 +121,17 @@ export async function serve(req, store) {
     ?.match(/(?:^|; *)atlas_session=([a-f0-9-]{36})/)?.[1];
   if (
     !p ||
-    (p.visibility !== "public" &&
+    ((preview || p.visibility !== "public") &&
       !s.sessions.some(
         (t) =>
           t.key === session && t.exp > Date.now() && t.uid === owner.user.id,
       ))
   )
     return new Response("404", { status: 404 });
-  const live = owner.repos?.[id]?.live;
+  const repo = owner.repos?.[id];
+  const live = preview ? repo?.staged?.id : repo?.live;
+  if (preview && parts.shift() !== live)
+    return new Response("404", { status: 404 });
   const path = decodeURIComponent(parts.join("/")) || "index.html";
   const assets =
     live && (await (await store.get("releases/" + id + "/" + live))?.json());

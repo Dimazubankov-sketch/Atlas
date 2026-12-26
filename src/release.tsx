@@ -14,6 +14,7 @@ interface Release {
   dir: string;
 }
 type State = {
+  staged?: Release;
   live?: string;
   main?: string;
   limit: number | null;
@@ -80,12 +81,19 @@ export function ReleasePage() {
               {d.main ? (
                 live?.sha === d.main ? (
                   <span>Версия совпадает с main</span>
+                ) : d.staged?.sha === d.main ? (
+                  <Button
+                    loading={busy}
+                    onClick={() => act("promote", { id: d.staged?.id })}
+                  >
+                    Опубликовать {d.main.slice(0, 8)}
+                  </Button>
                 ) : (
                   <Button
                     loading={busy}
-                    onClick={() => act("publish", { sha: d.main })}
+                    onClick={() => act("stage", { sha: d.main })}
                   >
-                    Опубликовать {d.main.slice(0, 8)}
+                    Подготовить {d.main.slice(0, 8)}
                   </Button>
                 )
               ) : (
@@ -109,6 +117,31 @@ export function ReleasePage() {
               />
             )}
           </Card>
+          {d.staged && (
+            <Card
+              title="Предпросмотр"
+              description="Эта сборка доступна только тебе. Публикация использует проверенные файлы и повторно не расходует минуты."
+            >
+              <p className="text-sm text-muted mb-3">
+                {d.staged.sha.slice(0, 8)} · {d.staged.dir} · {d.staged.count}{" "}
+                файлов · {d.staged.ms} мс
+              </p>
+              <a
+                className="text-brand font-bold"
+                target="_blank"
+                rel="noreferrer"
+                href={"/preview/" + id + "/" + d.staged.id + "/"}
+              >
+                Открыть сборку ↗
+              </a>
+              {d.staged.sha !== d.main && (
+                <p className="mt-2 text-sm">
+                  В main появились изменения. Перед публикацией подготовь новую
+                  сборку.
+                </p>
+              )}
+            </Card>
+          )}
           {!!d.releases.length && (
             <Card title="История публикаций">
               {d.releases.map((r) => (

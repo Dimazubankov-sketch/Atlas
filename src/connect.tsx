@@ -5,6 +5,7 @@ import { Button, Card, Alert } from "./ui";
 import { Link } from "react-router-dom";
 import { zipSync, strToU8 } from "fflate";
 export function Connect() {
+  const [deploy, allowDeploy] = useState(false);
   const [write, permit] = useState(false);
   const [id, select] = useState(""),
     [token, show] = useState(""),
@@ -51,6 +52,8 @@ export function Connect() {
         value={project}
         onChange={(e) => {
           select(e.target.value);
+          permit(false);
+          allowDeploy(false);
           show("");
           set([]);
         }}
@@ -140,13 +143,22 @@ export function Connect() {
             onChange={(e) => permit(e.target.checked)}
           />
           Разрешить создание ветки, коммита и запроса на слияние. Без изменения
-          main и деплоя.
+          main.
+        </label>
+        <label className="flex items-center gap-3 my-3 text-sm">
+          <input
+            type="checkbox"
+            checked={deploy}
+            onChange={(e) => allowDeploy(e.target.checked)}
+          />
+          Разрешить агенту готовить и публиковать main на тестовом сайте без
+          дополнительного подтверждения.
         </label>
         <div className="my-3">
           <Button
             onClick={() =>
               run(async () => {
-                show((await cloud("/keys", { project, write })).token);
+                show((await cloud("/keys", { project, write, deploy })).token);
                 keys.refetch();
               })
             }
@@ -163,6 +175,7 @@ export function Connect() {
           ?.filter((k: any) => k.project === project)
           .map((k: any) => (
             <p className="mt-3" key={k.id}>
+              {k.deploy && "Деплой · "}
               {k.write ? "Правки в ветке" : "Чтение"} ·{" "}
               {new Date(k.created).toLocaleString("ru")}{" "}
               <button
