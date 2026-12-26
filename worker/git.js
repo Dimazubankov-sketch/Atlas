@@ -58,41 +58,111 @@ export function inspect(files, id) {
     index: Object.fromEntries(index),
   };
 }
-export function search(snapshot, query) {
+function terms(q) {
+  return [
+    ...new Set(
+      q
+        .replace(/([a-z])([A-Z])/g, "$1 $2")
+        .toLowerCase()
+        .match(/[\p{L}0-9]{2,}/gu) || [],
+    ),
+  ].slice(0, 16);
+}
+export function search(snapshot, query, prefix = "", limit = 10) {
+  const raw = String(query).trim().slice(0, 256),
+    q = raw.toLowerCase(),
+    words = terms(raw);
+  if (!q) return [];
+  const dir = String(prefix || "")
+    .replace(/^\.\//, "")
+    .replace(/\/+$/, "");
+  const scoped = (p) => !dir || p === dir || p.startsWith(dir + "/");
   const scores = new Map();
-  for (const term of new Set(
-    query.toLowerCase().match(/[\p{L}0-9]{2,}/gu) || [],
-  )) {
-    const list = Object.hasOwn(snapshot.index, term)
-      ? snapshot.index[term]
-      : [];
-    for (const path of list)
+  for (const term of words) {
+    if (!Object.hasOwn(snapshot.index, term)) continue;
+    const list = snapshot.index[term];
+    const weight = 1 + Math.log(1 + snapshot.tree.length / list.length);
+    for (const path of new Set(list)) {
+      if (!scoped(path)) continue;
       scores.set(
         path,
         (scores.get(path) || 0) +
-          (path.toLowerCase().includes(term) ? 12 : 1) +
-          1 / list.length,
+          weight +
+          (path.toLowerCase().includes(term) ? 3 : 0),
       );
+    }
   }
+  for (const path of Object.keys(snapshot.texts)) {
+    const lower = path.toLowerCase();
+    if (scoped(path) && (lower === q || lower.endsWith("/" + q)))
+      scores.set(path, 1000);
+  }
+  // Inspect only the top index matches. Keep path-only results for files without text.
   return [...scores]
     .sort((a, b) => b[1] - a[1])
-    .slice(0, 10)
-    .map(([path, score]) => {
-      const lines = snapshot.texts[path].split("\n"),
-        i = Math.max(
-          0,
-          lines.findIndex((l) => l.toLowerCase().includes(query.toLowerCase())),
-        );
+    .slice(0, 32)
+    .map(([path, rank]) => {
+      const lines = snapshot.texts[path].split("\n");
+      let index = 0,
+        best = 0;
+      for (let i = 0; i < lines.length; i++) {
+        const line = lines[i].toLowerCase();
+        const score =
+          (line.includes(q) ? 10 : 0) +
+          words.reduce((s, w) => s + Number(line.includes(w)), 0);
+        const bonus =
+          score && /\b(function|class|const|interface|def|fn|type)\b/.test(line)
+            ? 4
+            : 0;
+        if (score + bonus > best) {
+          index = i;
+          best = score + bonus;
+        }
+        if (best >= 14 + words.length) break;
+      }
+      const before = lines
+        .slice(Math.max(0, index - 2), index)
+        .join("\n")
+        .slice(-140);
+      const pos = Math.max(0, lines[index].toLowerCase().indexOf(q) - 80);
       return {
         path,
-        score,
-        line: i + 1,
-        fragment: lines
-          .slice(Math.max(0, i - 2), i + 5)
+        score: rank + best,
+        line: index + 1,
+        fragment: [
+          before,
+          lines[index].slice(pos, pos + 360),
+          ...lines.slice(index + 1, index + 4),
+        ]
           .join("\n")
+          .trim()
           .slice(0, 650),
       };
-    });
+    })
+    .sort((a, b) => b.score - a.score || a.path.localeCompare(b.path))
+    .slice(0, limit);
+}
+export function taskContext(snapshot, args) {
+  const budget = Math.min(
+    8000,
+    Math.max(512, Math.floor(Number(args.budget) || 2400)),
+  );
+  const hits = search(snapshot, args.query || "", args.path, 5);
+  const data = { files: [], total: hits.length };
+  for (const { path, line, fragment } of hits) {
+    const room =
+      budget - JSON.stringify(data).length - JSON.stringify(path).length - 68;
+    if (room < 80) break;
+    const row = {
+      path,
+      line,
+      fragment: fragment.slice(0, Math.min(room, 520)),
+    };
+    data.files.push(row);
+    while (JSON.stringify(data).length > budget && row.fragment.length)
+      row.fragment = row.fragment.slice(0, -20);
+  }
+  return data;
 }
 // Git loose objects, exported via a fast-import stream using original parent order.
 export function makeCommit(files, message, user, parents, stamp) {

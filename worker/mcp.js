@@ -1,4 +1,4 @@
-import { search } from "./git.js";
+import { search, taskContext } from "./git.js";
 export function rpc(req, snapshot, revision) {
   const reply = (result) => ({ jsonrpc: "2.0", id: req.id, result });
   const failure = (code, message) => ({
@@ -22,6 +22,11 @@ export function rpc(req, snapshot, revision) {
   if (req.method === "ping") return reply({});
   const tools = [
     [
+      "task_context",
+      "Find up to five ranked code excerpts for a task. Set path to a folder such as apps/chat and budget to a character ceiling (512–8000).",
+      ["query"],
+    ],
+    [
       "search_code",
       "Rank files and short snippets by keywords. Prefer short search terms.",
       ["query"],
@@ -39,6 +44,9 @@ export function rpc(req, snapshot, revision) {
         inputSchema: {
           type: "object",
           properties: {
+            ...(name === "task_context"
+              ? { budget: { type: "integer", minimum: 512, maximum: 8000 } }
+              : {}),
             path: { type: "string" },
             query: { type: "string" },
             offset: { type: "integer", minimum: 0 },
@@ -53,8 +61,11 @@ export function rpc(req, snapshot, revision) {
     offset = Math.max(0, Math.trunc(a.offset) || 0);
   let data;
   switch (name) {
+    case "task_context":
+      data = taskContext(snapshot, a);
+      break;
     case "search_code":
-      data = search(snapshot, String(a.query || "").slice(0, 256));
+      data = search(snapshot, String(a.query || "").slice(0, 256), a.path);
       break;
     case "get_project_map":
       data = {

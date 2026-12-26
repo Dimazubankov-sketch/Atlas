@@ -325,3 +325,42 @@ assert.equal((await a(release)).live, staged.build);
 console.log(
   "OK: owner-only previews, scoped MCP deployment, no double billing",
 );
+const apps = Object.fromEntries(
+  Array.from({ length: 11 }, (_, i) => [
+    "apps/mod" + i + "/send.ts",
+    blob("// unrelated\nexport function sendMessage(){return " + i + "}"),
+  ]),
+);
+const testHistory = await a(history, {
+  ...commit,
+  files: apps,
+  base: next.refs.main,
+});
+const hits = await a(path + "/search?q=sendMessage&path=apps/mod1");
+assert.equal(hits.length, 1);
+assert.equal(hits[0].path, "apps/mod1/send.ts");
+assert.equal(hits[0].line, 2);
+const mini = await app.fetch(
+  new Request("https://example.org/workspace-api/mcp", {
+    method: "POST",
+    headers: { Authorization: "Bearer " + scoped.token },
+    body: JSON.stringify({
+      jsonrpc: "2.0",
+      id: 9,
+      method: "tools/call",
+      params: {
+        name: "task_context",
+        arguments: { query: "sendMessage", path: "apps/mod1", budget: 512 },
+      },
+    }),
+  }),
+  env,
+);
+const contextData = JSON.parse((await mini.json()).result.content[0].text);
+assert.equal(contextData.revision, testHistory.refs.main);
+assert.equal(contextData.data.files.length, 1);
+assert.equal(contextData.data.files[0].path, "apps/mod1/send.ts");
+assert.ok(JSON.stringify(contextData.data).length <= 512);
+console.log(
+  "OK: scoped camelCase lookup and limited MCP excerpts across 11 modules",
+);

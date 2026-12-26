@@ -10,7 +10,9 @@ export function Connect() {
   const [id, select] = useState(""),
     [token, show] = useState(""),
     [err, fail] = useState(""),
-    [hits, set] = useState<string[]>([]);
+    [hits, set] = useState<
+      { path: string; line: number; fragment: string }[] | null
+    >(null);
   const projects = useQuery({
     queryKey: ["projects"],
     queryFn: async () => (await cloud("/projects")).projects,
@@ -55,7 +57,7 @@ export function Connect() {
           permit(false);
           allowDeploy(false);
           show("");
-          set([]);
+          set(null);
         }}
       >
         {ready.map((p: any) => (
@@ -67,25 +69,35 @@ export function Connect() {
       {err && <Alert>{err}</Alert>}
       <Card
         title="Проверить поиск"
-        description="До 10 файлов из main. Ищи по пути, названию функции или слову."
+        description="Ищи по файлу или функции. Для агента есть task_context с выбором папки и лимитом от 512 до 8 000 символов."
       >
         <form
-          className="flex gap-2"
+          className="flex flex-wrap gap-2"
           onSubmit={(e) => {
             e.preventDefault();
+            const scope = String(
+              new FormData(e.currentTarget).get("scope") || "",
+            ).trim();
             const q = String(new FormData(e.currentTarget).get("term"));
             run(async () => {
               const found = await cloud(
-                "/projects/" + project + "/search?q=" + encodeURIComponent(q),
+                "/projects/" +
+                  project +
+                  "/search?q=" +
+                  encodeURIComponent(q) +
+                  "&path=" +
+                  encodeURIComponent(scope),
               );
-              set(
-                found.length
-                  ? found.map((v: any) => v.path + " · " + v.line)
-                  : ["Совпадений нет"],
-              );
+              set(found);
             });
           }}
         >
+          <input
+            className="w-full border border-line rounded-xl p-3"
+            name="scope"
+            placeholder="Папка, например apps/chat (необязательно)"
+            aria-label="Область поиска"
+          />
           <input
             className="min-w-0 flex-1 border border-line px-3 rounded-xl"
             name="term"
@@ -94,10 +106,18 @@ export function Connect() {
           />
           <Button>Найти</Button>
         </form>
-        {hits.map((x) => (
-          <p className="mt-2 break-all text-sm" key={x}>
-            {x}
-          </p>
+        {hits?.length === 0 && (
+          <p className="mt-3 text-muted">Совпадений нет</p>
+        )}
+        {hits?.map((x) => (
+          <details key={x.path} className="mt-3 text-sm">
+            <summary className="cursor-pointer break-all font-bold">
+              {x.path} · {x.line}
+            </summary>
+            <pre className="mt-2 bg-brand-wash whitespace-pre-wrap break-all rounded-xl p-3">
+              {x.fragment}
+            </pre>
+          </details>
         ))}
       </Card>
       <Card

@@ -498,6 +498,7 @@ export default {
             result = search(
               (await read(h.refs.main)).snapshot,
               url.searchParams.get("q") || "",
+              url.searchParams.get("path") || "",
             );
           else {
             const snap =
