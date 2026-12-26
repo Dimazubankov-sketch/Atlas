@@ -187,6 +187,7 @@ export default {
         if (key.write && input.method === "tools/list")
           data.result.tools.push(tool);
         if (
+          input.id != null &&
           key.write &&
           input.jsonrpc === "2.0" &&
           input.method === "tools/call" &&
@@ -264,7 +265,9 @@ export default {
               "Нужен логин из 3–32 латинских букв, цифр или _ и пароль от 8 до 128 символов",
               400,
             );
-          const client = req.headers.get("CF-Connecting-IP") || "test";
+          const client = await digest(
+            req.headers.get("CF-Connecting-IP") || "test",
+          );
           s.attempts = s.attempts.filter((a) => a.time > Date.now() - 60000);
           if (s.attempts.filter((a) => a.client === client).length >= 12)
             deny("Попробуй через минуту", 429);
@@ -438,7 +441,61 @@ export default {
             if (!h?.log.some((x) => x.sha === sha)) deny();
             return (await store.get("repos/" + id + "/" + sha)).json();
           };
-          if (p && part === "diff" && m === "GET") {
+          if (route === "/sessions" && m === "GET") {
+            result = {
+              others: s.sessions.filter(
+                (t) => t.uid === uid && t.key !== session,
+              ).length,
+            };
+          } else if (route === "/sessions" && m === "DELETE") {
+            s.sessions = s.sessions.filter(
+              (t) => t.uid !== uid || t.key === session,
+            );
+            result = { others: 0 };
+          } else if (route === "/fork" && m === "POST") {
+            const owner = s.members.find((t) =>
+              t.projects.some(
+                (v) => v.id === body.id && v.visibility === "public" && v.cc0,
+              ),
+            );
+            const original = owner?.projects.find((v) => v.id === body.id);
+            const sha = owner?.repos?.[body.id]?.refs.main;
+            if (!original || !sha) deny();
+            const data = await (
+              await store.get("repos/" + original.id + "/" + sha)
+            ).json();
+            const { project } = local(
+              "POST",
+              "/projects",
+              {
+                name: original.name,
+                visibility: "private",
+                description:
+                  "Копия @" +
+                  owner.user.username +
+                  "/" +
+                  original.name +
+                  " · " +
+                  sha.slice(0, 8) +
+                  " · CC0 (материалы автора)",
+              },
+              u,
+              empty,
+            );
+            const repo = ((u.repos ??= {})[project.id] = {
+              refs: {},
+              log: [],
+              prs: [],
+              releases: [],
+            });
+            await repoAction(store, u, project, repo, {
+              action: "commit",
+              message: project.description,
+              base: null,
+              files: data.files,
+            });
+            result = { id: project.id };
+          } else if (p && part === "diff" && m === "GET") {
             const pr = h.prs.find((r) => r.id === url.searchParams.get("pr"));
             if (!pr) deny();
             const before = (await read(pr.base)).files,
@@ -501,6 +558,20 @@ export default {
               url.searchParams.get("path") || "",
             );
           else {
+            if (
+              route.startsWith("/projects") &&
+              (!id || !part) &&
+              !["GET", "POST", "PATCH", "DELETE"].includes(m)
+            )
+              deny("Метод недоступен", 405);
+            if (
+              route.split("/")[1] === "projects" &&
+              !id &&
+              !(route === "/projects" && ["GET", "POST"].includes(m))
+            )
+              deny("Метод недоступен", 405);
+            if (p && !part && route !== "/projects/" + id)
+              deny("Проверь путь", 400);
             const snap =
               h?.refs.main &&
               ["map", "docs", "architecture", "files"].includes(part)

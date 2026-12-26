@@ -50,7 +50,13 @@ type History = {
     stamp: number;
     files: number;
   }[];
-  prs: { id: string; branch: string; tip: string; merged: boolean }[];
+  prs: {
+    id: string;
+    branch: string;
+    tip: string;
+    closed?: boolean;
+    merged: boolean;
+  }[];
 };
 export async function download(url: string, name: string, git = false) {
   const res = await fetch("/workspace-api" + url, {
@@ -79,9 +85,9 @@ export async function download(url: string, name: string, git = false) {
   a.click();
   setTimeout(() => URL.revokeObjectURL(a.href), 30000);
 }
-function Changes({ id, pr }: { id: string; pr: string }) {
+function Changes({ id, pr, tip }: { id: string; pr: string; tip: string }) {
   const { data } = useQuery<{ path: string; type: string }[]>({
-    queryKey: ["projects", id, "diff", pr],
+    queryKey: ["projects", id, "diff", pr, tip],
     queryFn: () => cloud("/projects/" + id + "/diff?pr=" + pr),
   });
   return (
@@ -238,21 +244,38 @@ export function HistoryPanel({ id }: { id: string }) {
       </Card>
       {h.prs.map((pr) => (
         <Card key={pr.id} title={pr.branch + " → main · " + pr.tip.slice(0, 7)}>
-          <Changes id={id} pr={pr.id} />
-          {pr.merged ? (
+          <Changes id={id} pr={pr.id} tip={pr.tip} />
+          {pr.closed ? (
+            "Закрыт без слияния"
+          ) : pr.merged ? (
             "Объединено"
           ) : (
-            <Button
-              disabled={busy}
-              onClick={() =>
-                run(async () => {
-                  await send("merge", { id: pr.id, branch: "main" });
-                  setBranch("main");
-                })
-              }
-            >
-              Объединить с main
-            </Button>
+            <div className="flex flex-wrap gap-4">
+              <Button
+                disabled={busy}
+                onClick={() =>
+                  run(async () => {
+                    await send("merge", {
+                      id: pr.id,
+                      tip: pr.tip,
+                      branch: "main",
+                    });
+                    setBranch("main");
+                  })
+                }
+              >
+                Объединить с main
+              </Button>
+              <Button
+                disabled={busy}
+                variant="secondary"
+                onClick={() =>
+                  run(() => send("close", { id: pr.id, tip: pr.tip }))
+                }
+              >
+                Закрыть без слияния
+              </Button>
+            </div>
           )}
         </Card>
       ))}

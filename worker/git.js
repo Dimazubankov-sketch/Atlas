@@ -230,7 +230,11 @@ export async function repoAction(store, u, p, h, b) {
     name.test(branch) && !(branch in Object.prototype),
     "Недопустимая ветка",
   );
-  if (b.action === "branch") {
+  if (b.action === "close") {
+    const pr = h.prs.find((x) => x.id === b.id && !x.merged && !x.closed);
+    check(pr && pr.tip === b.tip, "Обнови запрос на слияние");
+    pr.closed = true;
+  } else if (b.action === "branch") {
     check(h.refs.main && !tip, "Нужен первый коммит или другое имя");
     h.refs[branch] = h.refs.main;
   } else if (b.action === "pr") {
@@ -238,7 +242,7 @@ export async function repoAction(store, u, p, h, b) {
       branch !== "main" &&
         tip &&
         tip !== h.refs.main &&
-        !h.prs.some((x) => x.branch === branch && !x.merged),
+        !h.prs.some((x) => x.branch === branch && !x.merged && !x.closed),
       "Нет новых изменений или запрос уже открыт",
     );
     const ancestors = new Set();
@@ -268,7 +272,9 @@ export async function repoAction(store, u, p, h, b) {
         .slice(0, 250),
       pr;
     if (b.action === "merge") {
-      pr = h.prs.find((x) => x.id === b.id && !x.merged);
+      pr = h.prs.find(
+        (x) => x.id === b.id && !x.merged && !x.closed && x.tip === b.tip,
+      );
       check(
         branch === "main" && pr && h.refs[pr.branch] === pr.tip,
         "Ветка изменилась, обнови запрос",
@@ -325,6 +331,11 @@ export async function repoAction(store, u, p, h, b) {
         "Максимум 11 МБ на снимок",
       );
     }
+    check(
+      Object.keys(files).length <= 2500 &&
+        JSON.stringify(files).length < 16000000,
+      "Снимок превышает лимит",
+    );
     const commit = makeCommit(
       files,
       message,
@@ -340,7 +351,7 @@ export async function repoAction(store, u, p, h, b) {
     h.refs[branch] = commit.sha;
     h.log.unshift({ ...commit, branch, files: Object.keys(files).length });
     for (const r of h.prs)
-      if (!r.merged && r.branch === branch) r.tip = commit.sha;
+      if (!r.merged && !r.closed && r.branch === branch) r.tip = commit.sha;
     p.updatedAt = new Date().toISOString();
     if (branch === "main")
       p.source = {

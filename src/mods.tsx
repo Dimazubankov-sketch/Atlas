@@ -15,7 +15,12 @@ function apply(p: typeof defaults) {
     document.documentElement.dataset[k] = String(
       k === "theme" && v === "auto" ? (system.matches ? "dark" : "light") : v,
     );
-  document.querySelector('meta[name="theme-color"]')?.setAttribute("content", document.documentElement.dataset.theme==="dark"?"#1b1923":"#ffffff");
+  document
+    .querySelector('meta[name="theme-color"]')
+    ?.setAttribute(
+      "content",
+      document.documentElement.dataset.theme === "dark" ? "#1b1923" : "#ffffff",
+    );
 }
 function load() {
   try {
@@ -67,7 +72,11 @@ export function Mods() {
               "Уменьшить отступы в карточках проектов",
             ],
             ["focus", "Только Atlas", "Скрыть подборку GitHub на главной"],
-            ["flat", "Простая карта", "Однотонные узлы без градиентов"],
+            [
+              "flat",
+              "Простая карта",
+              "Однотонные узлы без свечения и звёздной пыли",
+            ],
             [
               "lowMotion",
               "Меньше движения",

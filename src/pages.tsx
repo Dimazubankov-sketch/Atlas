@@ -56,7 +56,10 @@ export function ProfilePage({ user }: { user: UserDto }) {
   });
   return (
     <>
-      <Link to="/profile" className="text-brand">← Моя страница</Link><PageTitle title="Редактировать профиль" />
+      <Link to="/profile" className="text-brand">
+        ← Моя страница
+      </Link>
+      <PageTitle title="Редактировать профиль" />
       <div className="space-y-5">
         <Card>
           <div className="flex flex-wrap items-center gap-5">
@@ -75,10 +78,7 @@ export function ProfilePage({ user }: { user: UserDto }) {
             </div>
           </div>
         </Card>
-        <Card
-          title="Данные профиля"
-          
-        >
+        <Card title="Данные профиля">
           <form
             className="max-w-md space-y-4"
             onSubmit={(e) => {
@@ -129,14 +129,55 @@ export function ProfilePage({ user }: { user: UserDto }) {
   );
 }
 
+import { account, cloud } from "./cloud";
+function Sessions() {
+  const query = useQuery({
+    queryKey: ["sessions"],
+    queryFn: () => cloud("/sessions"),
+  });
+  const close = useMutation({
+    mutationFn: () => cloud("/sessions", {}, "DELETE"),
+    onSuccess: () => query.refetch(),
+  });
+  return (
+    <Card title="Безопасность">
+      <p className="text-muted mb-3">
+        {query.isError
+          ? "Не удалось проверить сеансы"
+          : query.data
+            ? "Других активных сеансов · " + query.data.others
+            : "Проверка сеансов…"}
+      </p>
+      {!!query.data?.others && (
+        <button
+          className="glass px-4 py-2"
+          disabled={close.isPending}
+          onClick={() => close.mutate()}
+        >
+          Завершить другие сеансы
+        </button>
+      )}
+      {close.isError && <p>Не удалось завершить сеансы</p>}
+      <Link to="/agents" className="block text-brand font-bold mt-3">
+        Проверить ключи агентов →
+      </Link>
+    </Card>
+  );
+}
 export function SettingsPage({ user }: { user: UserDto }) {
   return (
     <>
       <PageTitle title="Настройки" />
+      {account && (
+        <div className="mb-4">
+          <Sessions />
+        </div>
+      )}
       <Card title="Рабочее пространство">
         <div className="grid gap-4 text-brand font-semibold">
           <Link to="/profile">Профиль · {user.displayName}</Link>
-          <Link to="/mods">Моды и оформление</Link><Link to="/settings/integrations">Интеграции · GitHub</Link>
+          <Link to="/mods">Моды и оформление</Link>
+          <Link to="/settings/integrations">Интеграции · GitHub</Link>
         </div>
       </Card>
     </>

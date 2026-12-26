@@ -100,7 +100,11 @@ const second = await a(history, {
 });
 assert.equal(second.refs.main, first.refs.main);
 const pr = await a(history, { action: "pr", branch: "test" });
-const merge = await a(history, { action: "merge", id: pr.prs[0].id });
+const merge = await a(history, {
+  action: "merge",
+  id: pr.prs[0].id,
+  tip: pr.prs[0].tip,
+});
 assert.equal(merge.log[0].parents.length, 2);
 assert.equal((await a(path + "/search?q=chat"))[0].path, "src/chat.ts");
 assert.equal((await a(path + "/map")).map.nodes.length, 6);
@@ -151,6 +155,11 @@ const call = () =>
 assert.match(JSON.stringify(await (await call()).json()), /chat.ts/);
 await a("/keys", { id: (await a("/keys"))[0].id }, 200, "DELETE");
 assert.equal((await call()).status, 401);
+const forked = await b("/fork", { id: p.id });
+const forkPath = "/projects/" + forked.id;
+assert.equal((await b(forkPath)).project.visibility, "private");
+assert.equal((await b(forkPath + "/history")).log.length, 1);
+assert.equal((await b(forkPath + "/release")).live, undefined);
 const context = await a(path + "/context");
 import { writeFileSync } from "node:fs";
 const dir = mkdtempSync(tmpdir() + "/atlas-mcp-");
@@ -291,6 +300,7 @@ assert.equal(author.followers, 1);
 assert.equal(author.stars, 1);
 await a("/projects", { name: "No terms", visibility: "public" }, 400);
 await a(path, { name: p.name, visibility: "private" }, 200, "PATCH");
+await b("/fork", { id: p.id }, 403);
 assert.equal((await b("/author?handle=one")).stars, 0);
 assert.equal((await b("/author?handle=one")).projects, 0);
 console.log("OK: public stats, CC0 opt-in, private notes");
@@ -363,4 +373,19 @@ assert.equal(contextData.data.files[0].path, "apps/mod1/send.ts");
 assert.ok(JSON.stringify(contextData.data).length <= 512);
 console.log(
   "OK: scoped camelCase lookup and limited MCP excerpts across 11 modules",
+);
+const tip = result.result && JSON.parse(result.result.content[0].text).sha;
+await a(history, { action: "merge", id: request, tip: "stale" }, 409);
+await a(history, { action: "close", id: request, tip });
+await a(history, { action: "merge", id: request, tip }, 409);
+const other = client();
+await other("/login", creds);
+assert.equal((await a("/sessions")).others, 1);
+await a("/sessions", {}, 200, "DELETE");
+await other("/session").then((s) => assert.equal(s.user, null));
+assert.equal((await a("/sessions")).others, 0);
+assert.ok((await b("/session")).user);
+await a("/projects", { visibility: "public", name: "test" }, 405, "PUT");
+console.log(
+  "OK: isolated CC0 copy, closed and stale PRs, revocation of other sessions",
 );

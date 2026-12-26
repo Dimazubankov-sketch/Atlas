@@ -37,7 +37,7 @@ export function orbit(
     m,
     innerWidth < 700 ? 34000 : 60000,
   );
-  let cloudVisible=false;
+  let cloudVisible = false;
   let gpu: ReturnType<typeof cloudLayer> = null;
   try {
     gpu = cloudLayer(field, dust);
@@ -112,7 +112,11 @@ export function orbit(
     if (drag < 0) return;
     const i = drag,
       arr = offsets[dragMode]!;
-    if (cancel || stretched(delta, link)||Math.hypot(...arr.slice(i*3,i*3+3))>.64) {
+    if (
+      cancel ||
+      stretched(delta, link) ||
+      Math.hypot(...arr.slice(i * 3, i * 3 + 3)) > 0.64
+    ) {
       if (reduced() || cancel) arr.set(saved, i * 3);
       else
         springs.set(i, {
@@ -129,7 +133,7 @@ export function orbit(
           },
         },
       });
-    if(i===selected)blend=0;
+    if (i === selected) blend = 0;
     drag = -1;
     hover = -1;
     canvas.style.cursor = "grab";
@@ -273,6 +277,7 @@ export function orbit(
       o.scheme === "system"
         ? document.documentElement.dataset.theme === "dark"
         : o.scheme === "dark";
+    const flat = document.documentElement.dataset.flat === "true";
     const palette = dark ? colors : inks;
     const t = slow ? 0 : now * 0.001,
       dt2 = slow ? 1 : 1 - Math.exp(-dt * 10);
@@ -312,7 +317,7 @@ export function orbit(
         b = z * ca - x * sa,
         c = y * cb - b * sb,
         d = y * sb + b * cb;
-      const f = (r * 3.8) / Math.max(.5,3.8 - d*(1-dna));
+      const f = (r * 3.8) / Math.max(0.5, 3.8 - d * (1 - dna));
       sx[i] = a * f;
       sy[i] = c * f;
       sz[i] = d;
@@ -336,12 +341,14 @@ export function orbit(
       sb,
       brain,
       pivot,
-      amount: Math.max(0, 1 - net - dna) * o.dust * 0.0125,
+      amount: flat ? 0 : Math.max(0, 1 - net - dna) * o.dust * 0.0125,
       dark,
       time: t,
     };
-    if (gpu) {if(cam.amount>.001||cloudVisible)gpu.draw(cam);cloudVisible=cam.amount>.001}
-    else if (cam.amount > 0.001) {
+    if (gpu) {
+      if (cam.amount > 0.001 || cloudVisible) gpu.draw(cam);
+      cloudVisible = cam.amount > 0.001;
+    } else if (cam.amount > 0.001) {
       ctx.globalAlpha = cam.amount * (dark ? 0.64 : 0.49);
       for (let j = 0; j < dust.length; j += w < 620 ? 18 : 27) {
         const x = dust[j]! * (1 - brain) + dust[j + 3]! * brain - pivot[0]!,
@@ -427,7 +434,7 @@ export function orbit(
         if (parent[i]! >= 0 && m.kind[i] !== "group") edge(i, parent[i]!);
       for (const l of links) edge(l.a, l.b);
     }
-    const glow = o.glow / 100;
+    const glow = flat ? 0 : o.glow / 100;
     ctx.globalCompositeOperation = dark ? "lighter" : "source-over";
     if (glow > 0)
       for (let i = 0; i < n; i++) {
@@ -465,7 +472,7 @@ export function orbit(
       const radius =
         engine.sizeMul[i]! *
         rad *
-        (1 + dna * (.55 + clamp(sz[i]! * 1.55,-.74,.95))) *
+        (1 + dna * (0.55 + clamp(sz[i]! * 1.55, -0.74, 0.95))) *
         (v ? 1.32 : i === 0 ? 1.23 : 1) *
         (0.99 + 0.1 * sz[i]!);
       ctx.globalAlpha =
@@ -476,10 +483,18 @@ export function orbit(
       ctx.beginPath();
       ctx.arc(x, y, radius, 0, Math.PI * 2);
       ctx.fill();
-      ctx.fillStyle = "#fff";
-      ctx.beginPath();
-      ctx.arc(x, y, radius * (dark ? 0.71-.44*dna : 0.38-.26*dna), 0, Math.PI * 2);
-      ctx.fill();
+      if (!flat) {
+        ctx.fillStyle = "#fff";
+        ctx.beginPath();
+        ctx.arc(
+          x,
+          y,
+          radius * (dark ? 0.71 - 0.44 * dna : 0.38 - 0.26 * dna),
+          0,
+          Math.PI * 2,
+        );
+        ctx.fill();
+      }
       if (v) {
         ctx.beginPath();
         ctx.arc(x, y, radius + 5, 0, Math.PI * 2);
@@ -509,7 +524,15 @@ export function orbit(
     );
     for (const i of ids) {
       if (i < 0 || !visible[i]) continue;
-      if(dna>.5&&o.labels===1&&zoom<1.4&&i!==selected&&i!==hover&&engine.labelPref[i]!==2)continue;
+      if (
+        dna > 0.5 &&
+        o.labels === 1 &&
+        zoom < 1.4 &&
+        i !== selected &&
+        i !== hover &&
+        engine.labelPref[i] !== 2
+      )
+        continue;
       if (engine.labelPref[i] === 1) continue;
       if (taken.length >= limit && i !== hover && i !== selected) break;
       if (selected >= 0 && !nearby.has(i) && i !== hover) continue;
@@ -625,7 +648,7 @@ export function orbit(
     if (!moving) return;
     clearTimeout(timer);
     if (drag >= 0) {
-      const units = (3.8 - sz[drag]!*(1-dna)) / (3.8 * scale);
+      const units = (3.8 - sz[drag]! * (1 - dna)) / (3.8 * scale);
       delta = unproject(
         (p.x - start.x) * units,
         (p.y - start.y) * units,

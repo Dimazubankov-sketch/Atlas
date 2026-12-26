@@ -447,6 +447,31 @@ export function Feed({
                     Сайт ↗
                   </a>
                 )}
+                {post?.ready &&
+                  post.cc0 &&
+                  account &&
+                  post.author !== user.username && (
+                    <button
+                      className="glass h-10 px-3"
+                      disabled={pending}
+                      onClick={async () => {
+                        setPending(true);
+                        try {
+                          const fork = await cloud("/fork", { id: p.id });
+                          await qc.invalidateQueries({
+                            queryKey: ["projects"],
+                          });
+                          location.hash = "/projects/" + fork.id + "/map";
+                        } catch {
+                          say("Не удалось скопировать проект");
+                        } finally {
+                          setPending(false);
+                        }
+                      }}
+                    >
+                      Создать приватную копию
+                    </button>
+                  )}
                 {post?.ready ? (
                   <button
                     className="glass h-10 px-3 ml-auto"
